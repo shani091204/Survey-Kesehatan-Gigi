@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "userProfile": {
+      "title": "UserProfile",
+      "description": "User profile with authorization roles",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the user"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 256,
+          "description": "Email address of the user"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "User display name"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "data_entry", "analyst"],
+          "description": "Authorized role: admin, data_entry, or analyst"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role"]
+    },
+    "surveySession": {
+      "title": "SurveySession",
+      "description": "A collaborative dental health survey session",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "passcode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "required": ["id", "name", "passcode", "createdAt", "createdBy"]
+    },
+    "respondent": {
+      "title": "Respondent",
+      "description": "A single respondent's dental survey record",
+      "type": "object",
+      "properties": {
+        "nama": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Respondent name or alias"
+        },
+        "tanggalInput": {
+          "type": "string",
+          "description": "Date of input"
+        },
+        "jenisKelamin": {
+          "type": "string",
+          "enum": ["Laki-laki", "Perempuan"]
+        },
+        "umur": {
+          "type": "number",
+          "description": "Respondent age"
+        },
+        "kelompokUmur": {
+          "type": "string",
+          "enum": ["5-10", "10-18", "18-60", "60+"]
+        },
+        "pendidikan": {
+          "type": "string",
+          "enum": ["SD", "SMP", "SMA", "Diploma", "S1/D4", "S2", "S3", "Tidak Sekolah"]
+        },
+        "pekerjaan": {
+          "type": "string"
+        },
+        "beratBadan": {
+          "type": "number",
+          "description": "Patient's weight in kilograms"
+        },
+        "tinggiBadan": {
+          "type": "number",
+          "description": "Patient's height in centimeters"
+        },
+        "nomorHp": {
+          "type": "string",
+          "description": "Patient's phone number"
+        },
+        "agama": {
+          "type": "string",
+          "description": "Patient's religion"
+        },
+        "suku": {
+          "type": "string",
+          "description": "Patient's tribe/ethnicity"
+        },
+        "bangsa": {
+          "type": "string",
+          "description": "Patient's nationality"
+        },
+        "tempatLahir": {
+          "type": "string",
+          "description": "Patient's place of birth"
+        },
+        "tanggalLahir": {
+          "type": "string",
+          "description": "Patient's date of birth"
+        },
+        "alergi": {
+          "type": "string",
+          "description": "Patient's allergy history"
+        },
+        "softTissueExam": {
+          "type": "object",
+          "description": "Detailed Soft Tissue Examination data"
+        },
+        "bibir": { "type": "string" },
+        "kelenjarSaliva": { "type": "string" },
+        "tmj": { "type": "string" },
+        "kelenjarLimfe": { "type": "string" },
+        "kalkulusStatus": { "type": "string" },
+        "plakStatus": { "type": "string" },
+        "periodontitisStatus": { "type": "string" },
+        "mobilitasGigi": { "type": "string" },
+        "poketPeriodontal": { "type": "string" },
+        "furkasiStatus": { "type": "string" },
+        "abrasiStatus": { "type": "string" },
+        "atrisiStatus": { "type": "string" },
+        "erosiStatus": { "type": "string" },
+        "hipoplasiaEmail": { "type": "string" },
+        "gigiImpaksi": { "type": "string" },
+        "gigiHilang": { "type": "string" },
+        "gigiSupernumerary": { "type": "string" },
+        "kelainanPerkembanganGigi": { "type": "string" },
+        "deft": {
+          "type": "number"
+        },
+        "dmft": {
+          "type": "number"
+        },
+        "createdBy": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        }
+      },
+      "required": ["nama", "tanggalInput", "jenisKelamin", "umur", "kelompokUmur", "pendidikan", "pekerjaan", "deft", "dmft", "createdBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "userProfile",
+      "description": "User account profiles storing roles"
+    },
+    "/sessions/{sessionId}": {
+      "schema": "surveySession",
+      "description": "Collaborative survey session meta"
+    },
+    "/sessions/{sessionId}/respondents/{respondentId}": {
+      "schema": "respondent",
+      "description": "Survey respondents dental logs"
+    }
+  }
+}
