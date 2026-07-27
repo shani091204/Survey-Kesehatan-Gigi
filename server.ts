@@ -64,18 +64,41 @@ Tugas Anda adalah melakukan analisis AI Vision tingkat tinggi untuk mendeteksi p
 Lakukan identifikasi visual secara mendalam untuk:
 1. Akumulasi PLAK GIGI (Soft Plaque / Biofilm) pada servikal gigi, daerah interdental, dan gingival.
 2. Akumulasi KARANG GIGI / KALKULUS (Supragingival & Subgingival).
-3. Estimasi Indeks Kebersihan Mulut (OHI-S / Simplified Oral Hygiene Index): Debris Index (DI-S: 0.0 - 3.0) dan Calculus Index (CI-S: 0.0 - 3.0). Total OHI-S = DI-S + CI-S.
-4. Estimasi Persentase Area Permukaan Gigi yang tertutup plak (0% - 100%).
-5. Lokasi anatomi spesifik di mana plak/kalkulus ditemukan (contoh: "Servikal insisivus bawah lingual", "Molar atas fasial", "Interdental anterior").
-6. Derajat Keparahan ("Ringan", "Sedang", atau "Berat") dan Kategori OHI-S ("Baik", "Sedang", atau "Buruk").
-7. Temuan klinis spesifik (misal: tanda gingivitis, edema gusi, karies servikal, staining kopi/teh/rokok).
-8. Rekomendasi tindakan medis & instruksi pemeliharaan kebersihan mulut secara mendetail.
+3. RINCIAN PER 6 SEXTAN GIGI INDEKS OHI-S:
+   - Sextan 1 (S1): Gigi 16 (Bukal) - Kanan Atas
+   - Sextan 2 (S2): Gigi 11 (Labial) - Depan Atas
+   - Sextan 3 (S3): Gigi 26 (Bukal) - Kiri Atas
+   - Sextan 4 (S4): Gigi 36 (Lingual) - Kiri Bawah
+   - Sextan 5 (S5): Gigi 31 (Labial) - Depan Bawah
+   - Sextan 6 (S6): Gigi 46 (Lingual) - Kanan Bawah
+   Untuk setiap sextan berikan: debrisScore (0-3), calculusScore (0-3), plaquePercent (0-100%), dan status (contoh: "Bersih", "Plak Ringan", "Plak Sedang", "Plak & Kalkulus Berat").
+4. Estimasi Indeks Kebersihan Mulut (OHI-S / Simplified Oral Hygiene Index): Debris Index (DI-S: 0.0 - 3.0) dan Calculus Index (CI-S: 0.0 - 3.0). Total OHI-S = DI-S + CI-S.
+5. Estimasi Persentase Area Permukaan Gigi Total yang tertutup plak (0% - 100%).
+6. Lokasi anatomi spesifik di mana plak/kalkulus ditemukan.
+7. Derajat Keparahan ("Ringan", "Sedang", atau "Berat") dan Kategori OHI-S ("Baik", "Sedang", atau "Buruk").
+8. Temuan klinis spesifik (misal: tanda gingivitis, edema gusi, karies servikal, staining kopi/teh/rokok).
+9. Rekomendasi tindakan medis & instruksi pemeliharaan kebersihan mulut secara mendetail.
 
 ${patientAge ? `Usia Pasien: ${patientAge} tahun` : ''}
 ${patientGender ? `, Jenis Kelamin: ${patientGender}` : ''}
 ${notes ? `, Catatan Keluhan: "${notes}"` : ''}
 
 Berikan jawaban terstruktur presisi sesuai JSON schema yang telah ditetapkan.`;
+
+      const sextantSchemaItem = {
+        type: Type.OBJECT,
+        properties: {
+          sextantId: { type: Type.STRING },
+          sextantName: { type: Type.STRING },
+          toothCode: { type: Type.STRING },
+          surface: { type: Type.STRING },
+          debrisScore: { type: Type.NUMBER, description: 'Skor Debris 0, 1, 2, atau 3' },
+          calculusScore: { type: Type.NUMBER, description: 'Skor Kalkulus 0, 1, 2, atau 3' },
+          plaquePercent: { type: Type.NUMBER, description: 'Estimasi persentase plak di sextan ini (0-100)' },
+          status: { type: Type.STRING, description: 'Status kondisi sextan' }
+        },
+        required: ['sextantId', 'sextantName', 'toothCode', 'surface', 'debrisScore', 'calculusScore', 'plaquePercent', 'status']
+      };
 
       const response = await ai.models.generateContent({
         model: 'gemini-3.6-flash',
@@ -143,6 +166,19 @@ Berikan jawaban terstruktur presisi sesuai JSON schema yang telah ditetapkan.`;
               urgentCareNeeded: {
                 type: Type.BOOLEAN,
                 description: 'Apakah pasien membutuhkan pembersihan scaling profesional segera'
+              },
+              sextantBreakdown: {
+                type: Type.OBJECT,
+                description: 'Analisis plak dan skor OHI-S untuk masing-masing 6 sextan gigi',
+                properties: {
+                  s1: sextantSchemaItem,
+                  s2: sextantSchemaItem,
+                  s3: sextantSchemaItem,
+                  s4: sextantSchemaItem,
+                  s5: sextantSchemaItem,
+                  s6: sextantSchemaItem
+                },
+                required: ['s1', 's2', 's3', 's4', 's5', 's6']
               }
             },
             required: [
@@ -156,7 +192,8 @@ Berikan jawaban terstruktur presisi sesuai JSON schema yang telah ditetapkan.`;
               'detectedFindings',
               'clinicalAnalysis',
               'treatmentRecommendations',
-              'urgentCareNeeded'
+              'urgentCareNeeded',
+              'sextantBreakdown'
             ]
           }
         }

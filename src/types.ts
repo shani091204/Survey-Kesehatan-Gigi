@@ -226,6 +226,18 @@ export interface DentalSchedule {
   sessionId?: string;
 }
 
+export interface AISextantDetail {
+  sextantId: 's1' | 's2' | 's3' | 's4' | 's5' | 's6';
+  sextantName: string;
+  toothCode: string;
+  surface: string;
+  debrisScore: number;
+  calculusScore: number;
+  plaquePercent: number;
+  status: string;
+  findings?: string;
+}
+
 export interface AIPlaqueAnalysisResult {
   scorePlaquePercent: number;
   debrisIndexEst: number;
@@ -238,6 +250,14 @@ export interface AIPlaqueAnalysisResult {
   clinicalAnalysis: string;
   treatmentRecommendations: string[];
   urgentCareNeeded: boolean;
+  sextantBreakdown?: {
+    s1: AISextantDetail;
+    s2: AISextantDetail;
+    s3: AISextantDetail;
+    s4: AISextantDetail;
+    s5: AISextantDetail;
+    s6: AISextantDetail;
+  };
   capturedImageUrl?: string;
   timestamp?: string;
 }

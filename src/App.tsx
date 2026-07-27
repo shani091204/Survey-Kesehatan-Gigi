@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { 
   FileSpreadsheet, 
   FileDown, 
@@ -1600,15 +1601,22 @@ export default function App() {
                     <button
                       key={tab.id}
                       onClick={() => setActiveTab(tab.id as any)}
-                      className={`relative flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer active:scale-95 hover:scale-[1.02] ${
+                      className={`relative flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-colors duration-200 cursor-pointer ${
                         isActive 
-                          ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25 ring-2 ring-indigo-500/20' 
+                          ? 'text-white' 
                           : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
                       }`}
                       id={`tab-${tab.id}`}
                     >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span>{tab.label}</span>
+                      {isActive && (
+                        <motion.div
+                          layoutId="activeTabPill"
+                          className="absolute inset-0 bg-indigo-600 rounded-xl shadow-md shadow-indigo-600/25 ring-2 ring-indigo-500/20"
+                          transition={{ type: "spring", stiffness: 450, damping: 32 }}
+                        />
+                      )}
+                      <Icon className="w-4 h-4 shrink-0 relative z-10" />
+                      <span className="relative z-10">{tab.label}</span>
                     </button>
                   );
                 })}
@@ -1631,69 +1639,74 @@ export default function App() {
                 <p className="text-slate-700 text-sm mt-4 font-bold">Sinkronisasi data dengan Firestore Cloud...</p>
               </div>
             ) : (
-              <div
-                key={activeTab}
-                className="animate-tab-transition"
-                id="tab-content-area"
-              >
-                {/* Tab Rendering with authorization gates */}
-                
-                {activeTab === 'dashboard' && (
-                  <Dashboard 
-                    respondents={respondents} 
-                    currentUser={userProfile} 
-                    currentSessionId={currentSessionId} 
-                  />
-                )}
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeTab}
+                  initial={{ opacity: 0, y: 10, scale: 0.995 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -10, scale: 0.995 }}
+                  transition={{ duration: 0.2, ease: [0.25, 0.1, 0.25, 1] }}
+                  id="tab-content-area"
+                >
+                  {/* Tab Rendering with authorization gates */}
+                  
+                  {activeTab === 'dashboard' && (
+                    <Dashboard 
+                      respondents={respondents} 
+                      currentUser={userProfile} 
+                      currentSessionId={currentSessionId} 
+                    />
+                  )}
 
-                {activeTab === 'input' && (
-                  <DentalForm 
-                    onSaveRespondent={handleSaveRespondent} 
-                    nextRespondentNumber={respondents.length + 1} 
-                  />
-                )}
+                  {activeTab === 'input' && (
+                    <DentalForm 
+                      onSaveRespondent={handleSaveRespondent} 
+                      nextRespondentNumber={respondents.length + 1} 
+                    />
+                  )}
 
-                {activeTab === 'ai-plaque' && (
-                  <AIPlaqueScanner
-                    onApplyToForm={() => setActiveTab('input')}
-                  />
-                )}
+                  {activeTab === 'ai-plaque' && (
+                    <AIPlaqueScanner
+                      onApplyToForm={() => setActiveTab('input')}
+                    />
+                  )}
 
-                {activeTab === 'ohis-card' && (
-                  <DentalHygieneCard
-                    respondents={respondents}
-                    userRole={userProfile?.role}
-                    onUpdateRespondent={handleUpdateRespondent}
-                  />
-                )}
+                  {activeTab === 'ohis-card' && (
+                    <DentalHygieneCard
+                      respondents={respondents}
+                      userRole={userProfile?.role}
+                      onUpdateRespondent={handleUpdateRespondent}
+                    />
+                  )}
 
-                {activeTab === 'data' && (
-                  <RespondentsList 
-                    respondents={respondents} 
-                    onDeleteRespondent={handleDeleteRespondent} 
-                    onImportRespondents={handleImportExcelData}
-                    userRole={userProfile?.role}
-                    onUpdateRespondent={handleUpdateRespondent}
-                  />
-                )}
+                  {activeTab === 'data' && (
+                    <RespondentsList 
+                      respondents={respondents} 
+                      onDeleteRespondent={handleDeleteRespondent} 
+                      onImportRespondents={handleImportExcelData}
+                      userRole={userProfile?.role}
+                      onUpdateRespondent={handleUpdateRespondent}
+                    />
+                  )}
 
-                {activeTab === 'cloud' && (
-                  <SessionManager
-                    currentSessionId={currentSessionId}
-                    currentSessionName={currentSessionName}
-                    sessionPasscode={sessionPasscode}
-                    onJoinSession={handleJoinSession}
-                    onLoadMockData={handleLoadMockData}
-                    onClearSessionData={handleClearSessionData}
-                    respondentsCount={respondents.length}
-                    userRole={userProfile.role}
-                  />
-                )}
+                  {activeTab === 'cloud' && (
+                    <SessionManager
+                      currentSessionId={currentSessionId}
+                      currentSessionName={currentSessionName}
+                      sessionPasscode={sessionPasscode}
+                      onJoinSession={handleJoinSession}
+                      onLoadMockData={handleLoadMockData}
+                      onClearSessionData={handleClearSessionData}
+                      respondentsCount={respondents.length}
+                      userRole={userProfile.role}
+                    />
+                  )}
 
-                {activeTab === 'users' && isAdmin && (
-                  <UserManagement currentUser={userProfile} />
-                )}
-              </div>
+                  {activeTab === 'users' && isAdmin && (
+                    <UserManagement currentUser={userProfile} />
+                  )}
+                </motion.div>
+              </AnimatePresence>
             )}
 
             {/* Dental Health Tips & Notes Section at the bottom */}

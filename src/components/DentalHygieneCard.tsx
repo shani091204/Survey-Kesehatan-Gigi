@@ -23,11 +23,14 @@ import {
   X, 
   Grid, 
   SlidersHorizontal,
-  ChevronRight
+  ChevronRight,
+  Lightbulb,
+  ArrowRight
 } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, AreaChart, Area } from 'recharts';
 import { RespondentData, OhisSextants, OhisSextantDetail } from '../types';
 import jsPDF from 'jspdf';
+import { generateSextantHygieneAdvice } from '../utils/ohisAdvice';
 
 interface DentalHygieneCardProps {
   respondents: RespondentData[];
@@ -716,6 +719,51 @@ Rencana Perawatan: ${activeRespondent.rencanaPerawatan || 'Evaluasi berkala'}
                   </div>
 
                 </div>
+
+                {/* AUTOMATED HYGIENE ADVICE PER SEXTANT */}
+                {(() => {
+                  const adviceData = generateSextantHygieneAdvice(activeSextants);
+                  return (
+                    <div className="p-5 rounded-2xl bg-amber-50/70 border border-amber-200/80 space-y-3 shadow-xs">
+                      <div className="flex items-center justify-between pb-2 border-b border-amber-200/60">
+                        <h4 className="text-xs font-black uppercase tracking-wider text-amber-950 flex items-center gap-2">
+                          <Lightbulb className="w-4 h-4 text-amber-600 shrink-0" />
+                          <span>Saran Kebersihan Gigi Otomatis (Berbasis Sextan)</span>
+                        </h4>
+                        <span className="text-[10px] font-bold text-amber-800 bg-amber-100/80 px-2.5 py-0.5 rounded-full border border-amber-200">
+                          Rekomendasi Terfokus
+                        </span>
+                      </div>
+
+                      <p className="text-xs font-medium text-amber-900 leading-relaxed italic">
+                        "{adviceData.overallSummary}"
+                      </p>
+
+                      <div className="space-y-2 pt-1">
+                        {adviceData.sextantAdvices.map((sa, idx) => (
+                          <div 
+                            key={idx} 
+                            className={`p-2.5 rounded-xl border text-xs font-medium flex items-start gap-2.5 ${
+                              sa.priority === 'tinggi' 
+                                ? 'bg-rose-50/80 border-rose-200 text-rose-950 font-semibold' 
+                                : sa.priority === 'sedang' 
+                                ? 'bg-amber-50 border-amber-200 text-amber-900' 
+                                : 'bg-white/80 border-slate-200 text-slate-700'
+                            }`}
+                          >
+                            <ArrowRight className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                              sa.priority === 'tinggi' ? 'text-rose-600' : sa.priority === 'sedang' ? 'text-amber-600' : 'text-slate-400'
+                            }`} />
+                            <div className="space-y-0.5">
+                              <span className="font-extrabold text-[11px] block">{sa.sextantName}</span>
+                              <p className="text-[11px] leading-snug">{sa.advice}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* MAIN OHI-S & PLAQUE INDICATOR METRICS */}
                 <div className="space-y-3">
