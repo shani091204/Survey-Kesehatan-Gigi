@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Save, RefreshCw, Smile, ShieldAlert, HeartPulse, Activity, UserPlus, Sparkles, Mic, MicOff, Volume2, VolumeX, Check, ChevronDown, ChevronUp, AlertCircle, UploadCloud, RotateCcw } from 'lucide-react';
+import { Save, RefreshCw, Smile, ShieldAlert, HeartPulse, Activity, UserPlus, Sparkles, Mic, MicOff, Volume2, VolumeX, Check, ChevronDown, ChevronUp, AlertCircle, UploadCloud, RotateCcw, Camera, X } from 'lucide-react';
 import { RespondentData, DeciduousTeethState, PermanentTeethState, SoftTissueExam, SoftTissueLocation, LesiDetail } from '../types';
 import Odontogram from './Odontogram';
+import AIPlaqueScanner from './AIPlaqueScanner';
 import { calculateAutomaticFields, showExportToast } from '../lib/surveyEngine';
 
 const initialSoftTissueLocation = (): SoftTissueLocation => ({
@@ -128,6 +129,7 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
   // New clinical examination states
   const [debrisIndex, setDebrisIndex] = useState<number>(0);
   const [calculusIndex, setCalculusIndex] = useState<number>(0);
+  const [showAIScannerModal, setShowAIScannerModal] = useState<boolean>(false);
   const [cpiScore, setCpiScore] = useState<number>(0);
   const [gingivitis, setGingivitis] = useState<boolean>(false);
   const [fluorosis, setFluorosis] = useState<boolean>(false);
@@ -2031,14 +2033,59 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
 
           {/* V. PEMERIKSAAN GIGI KLINIS & INDEKS OTOMATIS */}
           <div className="glass-panel rounded-3xl border border-white/40 p-6 shadow-md space-y-6 animate-fadeIn">
-            <div className="border-b border-white/20 pb-3 flex items-center justify-between">
+            <div className="border-b border-white/20 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h3 className="text-xs font-black text-indigo-950 flex items-center gap-2 uppercase tracking-wider">
                 <HeartPulse className="w-5 h-5 text-indigo-600" /> V. Pemeriksaan Gigi Klinis & Indeks Otomatis
               </h3>
-              <span className="bg-indigo-100/50 border border-indigo-200/20 text-indigo-800 text-[10px] font-black uppercase px-2.5 py-1 rounded-xl">
-                Formulir Klinis Tambahan
-              </span>
+              
+              <button
+                type="button"
+                onClick={() => setShowAIScannerModal(true)}
+                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white font-black text-xs flex items-center gap-2 shadow-md hover:scale-[1.02] transition cursor-pointer self-start sm:self-auto"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+                <span>Pindai Plak Kamera AI</span>
+              </button>
             </div>
+
+            {/* AI Plaque Scanner Modal Popup */}
+            {showAIScannerModal && (
+              <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto animate-fadeIn">
+                <div className="bg-white rounded-3xl max-w-5xl w-full p-6 shadow-2xl border border-slate-200 relative max-h-[90vh] overflow-y-auto space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+                    <div className="flex items-center gap-2">
+                      <div className="p-2 bg-indigo-100 text-indigo-700 rounded-xl">
+                        <Camera className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="font-black text-slate-900 text-base">Asisten Deteksi Plak & OHI-S Kamera AI</h3>
+                        <p className="text-xs text-slate-500 font-medium">Ambil foto atau unggah gambar untuk otomatis mengisi indeks kebersihan mulut</p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowAIScannerModal(false)}
+                      className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl transition cursor-pointer"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <AIPlaqueScanner
+                    patientName={nama || 'Pasien Tanpa Nama'}
+                    patientAge={typeof umur === 'number' ? umur : parseInt(String(umur)) || undefined}
+                    patientGender={jenisKelamin}
+                    onApplyToForm={(result) => {
+                      setDebrisIndex(result.debrisIndexEst);
+                      setCalculusIndex(result.calculusIndexEst);
+                      setShowAIScannerModal(false);
+                      showExportToast('Skor Debris (DI-S) & Kalkulus (CI-S) AI berhasil diterapkan!', 'success');
+                    }}
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               {/* Debris Index (DI) Slider / Number */}

@@ -9,9 +9,11 @@ import {
   Sparkles, 
   AlertCircle,
   FileText,
-  User
+  User,
+  Camera
 } from 'lucide-react';
 import { UserProfile } from '../types';
+import AIPlaqueScanner from './AIPlaqueScanner';
 
 interface RespondentPortalProps {
   userProfile: UserProfile;
@@ -22,6 +24,7 @@ export default function RespondentPortal({ userProfile }: RespondentPortalProps)
   const [complaint, setComplaint] = useState('');
   const [hasPain, setHasPain] = useState('tidak');
   const [submitted, setSubmitted] = useState(false);
+  const [activePortalTab, setActivePortalTab] = useState<'survey' | 'ai-plaque'>('survey');
 
   const handleSubmitSelfReport = (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,7 +32,7 @@ export default function RespondentPortal({ userProfile }: RespondentPortalProps)
   };
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto p-2 animate-fadeIn" id="respondent-portal-root">
+    <div className="space-y-6 max-w-5xl mx-auto p-2 animate-fadeIn" id="respondent-portal-root">
       
       {/* Welcome Banner */}
       <div className="glass-panel p-6 sm:p-8 rounded-3xl shadow-lg border border-white/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
@@ -50,6 +53,34 @@ export default function RespondentPortal({ userProfile }: RespondentPortalProps)
           <Smile className="w-10 h-10 sm:w-12 sm:h-12" />
         </div>
       </div>
+
+      {/* Navigation Switcher for Patient */}
+      <div className="flex items-center gap-2 p-1.5 bg-white/40 backdrop-blur-md rounded-2xl border border-white/50 w-full sm:w-auto">
+        <button
+          onClick={() => setActivePortalTab('survey')}
+          className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition cursor-pointer ${
+            activePortalTab === 'survey' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <FileText className="w-4 h-4" />
+          <span>Formulir Keluhan Mandiri</span>
+        </button>
+
+        <button
+          onClick={() => setActivePortalTab('ai-plaque')}
+          className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition cursor-pointer ${
+            activePortalTab === 'ai-plaque' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Sparkles className="w-4 h-4 text-amber-300" />
+          <span>AI Smart Plaque Camera</span>
+        </button>
+      </div>
+
+      {activePortalTab === 'ai-plaque' ? (
+        <AIPlaqueScanner patientName={userProfile.displayName} />
+      ) : (
+        <>
 
       {/* Strict Privacy Protection Card */}
       <div className="bg-slate-900 text-white rounded-3xl p-6 border border-slate-800 shadow-xl space-y-4">
@@ -198,7 +229,10 @@ export default function RespondentPortal({ userProfile }: RespondentPortalProps)
           </div>
         </div>
       </div>
+        </>
+      )}
 
     </div>
   );
 }
+

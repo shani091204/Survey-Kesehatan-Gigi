@@ -38,8 +38,7 @@ const app = initializeApp(firebaseConfig);
 
 // Initialize Firestore with long polling settings for reliable connectivity in container and sandbox environments
 const db = initializeFirestore(app, {
-  experimentalForceLongPolling: true,
-  experimentalAutoDetectLongPolling: true
+  experimentalForceLongPolling: true
 }, databaseId);
 
 // Initialize Auth

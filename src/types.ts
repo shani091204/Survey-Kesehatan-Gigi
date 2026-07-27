@@ -207,3 +207,19 @@ export interface DentalSchedule {
   sessionId?: string;
 }
 
+export interface AIPlaqueAnalysisResult {
+  scorePlaquePercent: number;
+  debrisIndexEst: number;
+  calculusIndexEst: number;
+  ohisScoreEst: number;
+  ohisCategory: 'Baik' | 'Sedang' | 'Buruk';
+  severityLevel: 'Ringan' | 'Sedang' | 'Berat';
+  plaqueLocations: string[];
+  detectedFindings: string[];
+  clinicalAnalysis: string;
+  treatmentRecommendations: string[];
+  urgentCareNeeded: boolean;
+  capturedImageUrl?: string;
+  timestamp?: string;
+}
+

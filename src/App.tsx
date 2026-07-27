@@ -65,13 +65,14 @@ import RespondentsList from './components/RespondentsList';
 import SessionManager from './components/SessionManager';
 import UserManagement from './components/UserManagement';
 import RespondentPortal from './components/RespondentPortal';
+import AIPlaqueScanner from './components/AIPlaqueScanner';
 import DentalBackground, { DentalThemeId, ColorMode, DENTAL_THEMES } from './components/DentalBackground';
 import DentalHealthTips from './components/DentalHealthTips';
 import AdminSupportModal from './components/AdminSupportModal';
 import KeyboardShortcutsModal from './components/KeyboardShortcutsModal';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'input' | 'data' | 'cloud' | 'users'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'input' | 'ai-plaque' | 'data' | 'cloud' | 'users'>('dashboard');
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
   
@@ -1563,6 +1564,7 @@ export default function App() {
                 {[
                   { id: 'dashboard', label: 'Analisis Real-Time', icon: TrendingUp },
                   { id: 'input', label: 'Input Pemeriksaan', icon: PlusCircle },
+                  { id: 'ai-plaque', label: 'AI Deteksi Plak', icon: Sparkles },
                   { id: 'data', label: 'Data Responden', icon: TableProperties },
                   { id: 'cloud', label: 'Koneksi Cloud', icon: CloudSun },
                   ...(isAdmin ? [{ id: 'users', label: 'Kelola Pengguna', icon: Users }] : [])
@@ -1623,6 +1625,12 @@ export default function App() {
                   <DentalForm 
                     onSaveRespondent={handleSaveRespondent} 
                     nextRespondentNumber={respondents.length + 1} 
+                  />
+                )}
+
+                {activeTab === 'ai-plaque' && (
+                  <AIPlaqueScanner
+                    onApplyToForm={() => setActiveTab('input')}
                   />
                 )}
 
