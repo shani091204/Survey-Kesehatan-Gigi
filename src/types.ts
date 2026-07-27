@@ -1,3 +1,20 @@
+export interface OhisSextantDetail {
+  toothCode: string; // e.g. "16", "11", "26", "36", "31", "46"
+  sextantName: string; // e.g. "Sextan 1 (Kanan Atas)"
+  surface: 'Bukal' | 'Labial' | 'Lingual';
+  debrisScore: number; // 0, 1, 2, 3
+  calculusScore: number; // 0, 1, 2, 3
+}
+
+export interface OhisSextants {
+  s1: OhisSextantDetail; // 16 / 55
+  s2: OhisSextantDetail; // 11 / 51
+  s3: OhisSextantDetail; // 26 / 65
+  s4: OhisSextantDetail; // 36 / 75
+  s5: OhisSextantDetail; // 31 / 71
+  s6: OhisSextantDetail; // 46 / 85
+}
+
 export interface DeciduousTeethState {
   sehat: number;                     // Sehat
   karies: number;                    // Gigi Berlubang/Karies (d)
@@ -84,6 +101,7 @@ export interface RespondentData {
   pekerjaan: 'ASN/PNS/PPPK' | 'TNI/POLRI' | 'PEGAWAI BUMN' | 'PEGAWAI SWASTA' | 'WIRASWASTA/WIRAUSAHA' | 'PELAJAR/MAHASISWA' | 'PENGURUS/IBU RUMAH TANGGA' | 'ASISTEN RUMAH TANGGA' | 'TIDAK BEKERJA';
   
   // New patient identity fields
+  nik?: string;
   beratBadan?: number | '';
   tinggiBadan?: number | '';
   nomorHp?: string;
@@ -103,6 +121,7 @@ export interface RespondentData {
   calculusIndex?: number;
   ohisScore?: number;
   ohisCategory?: 'Baik' | 'Sedang' | 'Buruk';
+  ohisSextants?: OhisSextants;
   cpiScore?: number;
   gingivitis?: boolean;
   fluorosis?: boolean;

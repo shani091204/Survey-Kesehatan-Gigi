@@ -1,17 +1,19 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { Search, Trash2, Eye, ShieldAlert, CheckCircle2, User, ChevronLeft, ChevronRight, X, Heart, AlertCircle, Sparkles, Calendar, MapPin, BookOpen, HeartPulse, ListChecks, FileDown, UploadCloud, FileSpreadsheet, RefreshCw } from 'lucide-react';
+import { Search, Trash2, Eye, ShieldAlert, CheckCircle2, User, ChevronLeft, ChevronRight, X, Heart, AlertCircle, Sparkles, Calendar, MapPin, BookOpen, HeartPulse, ListChecks, FileDown, UploadCloud, FileSpreadsheet, RefreshCw, Award } from 'lucide-react';
 import { RespondentData } from '../types';
 import Odontogram from './Odontogram';
 import { exportToExcel, exportToPdf, generateExcelTemplate, parseImportExcel, exportIndividualPdf } from '../lib/surveyEngine';
+import DentalHygieneCard from './DentalHygieneCard';
 
 interface RespondentsListProps {
   respondents: RespondentData[];
   onDeleteRespondent: (id: string) => Promise<void>;
   onImportRespondents?: (data: RespondentData[]) => Promise<void>;
   userRole?: string;
+  onUpdateRespondent?: (data: RespondentData) => void;
 }
 
-export default function RespondentsList({ respondents, onDeleteRespondent, onImportRespondents, userRole }: RespondentsListProps) {
+export default function RespondentsList({ respondents, onDeleteRespondent, onImportRespondents, userRole, onUpdateRespondent }: RespondentsListProps) {
   // Advanced search states
   const [searchTerm, setSearchTerm] = useState('');
   const [genderFilter, setGenderFilter] = useState('all');
@@ -25,6 +27,7 @@ export default function RespondentsList({ respondents, onDeleteRespondent, onImp
   const [examDateFilter, setExamDateFilter] = useState('');
 
   const [selectedRespondent, setSelectedRespondent] = useState<RespondentData | null>(null);
+  const [cardRespondentId, setCardRespondentId] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
@@ -388,6 +391,14 @@ export default function RespondentsList({ respondents, onDeleteRespondent, onImp
                             id={`btn-view-${r.id}`}
                           >
                             <Eye className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => setCardRespondentId(r.id)}
+                            className="p-1.5 bg-white/50 hover:bg-amber-600 text-amber-600 hover:text-white border border-white/50 rounded-xl transition-all hover:scale-105 cursor-pointer"
+                            title="Kartu Pemeriksaan Kebersihan Gigi (OHI-S & Plak)"
+                            id={`btn-card-${r.id}`}
+                          >
+                            <Award className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => exportIndividualPdf(r)}
@@ -764,6 +775,36 @@ export default function RespondentsList({ respondents, onDeleteRespondent, onImp
                 Tutup Detail
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* DENTAL HYGIENE OHI-S CARD MODAL */}
+      {cardRespondentId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-md overflow-y-auto">
+          <div className="relative w-full max-w-5xl my-8 bg-white/95 backdrop-blur-2xl rounded-3xl p-6 border border-white shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center gap-2">
+                <Award className="w-6 h-6 text-indigo-600" />
+                <h3 className="text-base font-black text-slate-900">
+                  Kartu Pemeriksaan Kebersihan Gigi
+                </h3>
+              </div>
+              <button
+                onClick={() => setCardRespondentId(null)}
+                className="p-2 text-slate-400 hover:text-slate-800 rounded-xl hover:bg-slate-100 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <DentalHygieneCard
+              respondents={respondents}
+              initialSelectedId={cardRespondentId}
+              onClose={() => setCardRespondentId(null)}
+              userRole={userRole as any}
+              onUpdateRespondent={onUpdateRespondent}
+            />
           </div>
         </div>
       )}

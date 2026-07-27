@@ -66,13 +66,14 @@ import SessionManager from './components/SessionManager';
 import UserManagement from './components/UserManagement';
 import RespondentPortal from './components/RespondentPortal';
 import AIPlaqueScanner from './components/AIPlaqueScanner';
+import DentalHygieneCard from './components/DentalHygieneCard';
 import DentalBackground, { DentalThemeId, ColorMode, DENTAL_THEMES } from './components/DentalBackground';
 import DentalHealthTips from './components/DentalHealthTips';
 import AdminSupportModal from './components/AdminSupportModal';
 import KeyboardShortcutsModal from './components/KeyboardShortcutsModal';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'input' | 'ai-plaque' | 'data' | 'cloud' | 'users'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'input' | 'ai-plaque' | 'ohis-card' | 'data' | 'cloud' | 'users'>('dashboard');
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
   
@@ -617,6 +618,29 @@ export default function App() {
     } catch (err) {
       console.error("Gagal menyimpan responden:", err);
       handleFirestoreError(err, OperationType.CREATE, `sessions/${currentSessionId}/respondents`);
+    }
+  };
+
+  const handleUpdateRespondent = async (updatedData: RespondentData) => {
+    if (!updatedData.id) return;
+    if (userProfile?.role === 'respondent') {
+      alert("Akses ditolak! Pasien / Responden tidak dapat mengubah data rekam medis.");
+      return;
+    }
+
+    try {
+      const docRef = doc(db, 'sessions', currentSessionId, 'respondents', updatedData.id);
+      const { id, ...payload } = updatedData;
+      await setDoc(docRef, {
+        ...payload,
+        updatedAt: new Date().toISOString(),
+        updatedBy: userProfile?.email || 'Operator'
+      }, { merge: true });
+
+      setRespondents(prev => prev.map(r => r.id === updatedData.id ? updatedData : r));
+    } catch (err) {
+      console.error("Gagal memperbarui data responden:", err);
+      setRespondents(prev => prev.map(r => r.id === updatedData.id ? updatedData : r));
     }
   };
 
@@ -1553,7 +1577,7 @@ export default function App() {
         
         {/* IF USER IS RESPONDENT / PASIEN: SHOW ISOLATED RESPONDENT PORTAL (CANNOT SEE SURVEY DATA) */}
         {isRespondent ? (
-          <RespondentPortal userProfile={userProfile} />
+          <RespondentPortal userProfile={userProfile} respondents={respondents} />
         ) : (
           <>
             {/* Navigation Tabs and Session Bar for Admin / Operator / Analyst */}
@@ -1565,6 +1589,7 @@ export default function App() {
                   { id: 'dashboard', label: 'Analisis Real-Time', icon: TrendingUp },
                   { id: 'input', label: 'Input Pemeriksaan', icon: PlusCircle },
                   { id: 'ai-plaque', label: 'AI Deteksi Plak', icon: Sparkles },
+                  { id: 'ohis-card', label: 'Kartu OHI-S & Plak', icon: Award },
                   { id: 'data', label: 'Data Responden', icon: TableProperties },
                   { id: 'cloud', label: 'Koneksi Cloud', icon: CloudSun },
                   ...(isAdmin ? [{ id: 'users', label: 'Kelola Pengguna', icon: Users }] : [])
@@ -1634,12 +1659,21 @@ export default function App() {
                   />
                 )}
 
+                {activeTab === 'ohis-card' && (
+                  <DentalHygieneCard
+                    respondents={respondents}
+                    userRole={userProfile?.role}
+                    onUpdateRespondent={handleUpdateRespondent}
+                  />
+                )}
+
                 {activeTab === 'data' && (
                   <RespondentsList 
                     respondents={respondents} 
                     onDeleteRespondent={handleDeleteRespondent} 
                     onImportRespondents={handleImportExcelData}
                     userRole={userProfile?.role}
+                    onUpdateRespondent={handleUpdateRespondent}
                   />
                 )}
 

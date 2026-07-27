@@ -10,21 +10,24 @@ import {
   AlertCircle,
   FileText,
   User,
-  Camera
+  Camera,
+  Award
 } from 'lucide-react';
-import { UserProfile } from '../types';
+import { UserProfile, RespondentData } from '../types';
 import AIPlaqueScanner from './AIPlaqueScanner';
+import DentalHygieneCard from './DentalHygieneCard';
 
 interface RespondentPortalProps {
   userProfile: UserProfile;
+  respondents?: RespondentData[];
 }
 
-export default function RespondentPortal({ userProfile }: RespondentPortalProps) {
+export default function RespondentPortal({ userProfile, respondents = [] }: RespondentPortalProps) {
   const [brushingFrequency, setBrushingFrequency] = useState('2x');
   const [complaint, setComplaint] = useState('');
   const [hasPain, setHasPain] = useState('tidak');
   const [submitted, setSubmitted] = useState(false);
-  const [activePortalTab, setActivePortalTab] = useState<'survey' | 'ai-plaque'>('survey');
+  const [activePortalTab, setActivePortalTab] = useState<'survey' | 'ai-plaque' | 'card'>('survey');
 
   const handleSubmitSelfReport = (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +58,7 @@ export default function RespondentPortal({ userProfile }: RespondentPortalProps)
       </div>
 
       {/* Navigation Switcher for Patient */}
-      <div className="flex items-center gap-2 p-1.5 bg-white/40 backdrop-blur-md rounded-2xl border border-white/50 w-full sm:w-auto">
+      <div className="flex flex-wrap items-center gap-2 p-1.5 bg-white/40 backdrop-blur-md rounded-2xl border border-white/50 w-full sm:w-auto">
         <button
           onClick={() => setActivePortalTab('survey')}
           className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition cursor-pointer ${
@@ -75,9 +78,21 @@ export default function RespondentPortal({ userProfile }: RespondentPortalProps)
           <Sparkles className="w-4 h-4 text-amber-300" />
           <span>AI Smart Plaque Camera</span>
         </button>
+
+        <button
+          onClick={() => setActivePortalTab('card')}
+          className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition cursor-pointer ${
+            activePortalTab === 'card' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Award className="w-4 h-4 text-amber-400" />
+          <span>Kartu Kebersihan Gigi</span>
+        </button>
       </div>
 
-      {activePortalTab === 'ai-plaque' ? (
+      {activePortalTab === 'card' ? (
+        <DentalHygieneCard respondents={respondents} />
+      ) : activePortalTab === 'ai-plaque' ? (
         <AIPlaqueScanner patientName={userProfile.displayName} />
       ) : (
         <>
