@@ -74,10 +74,10 @@ export default function SessionManager({
   };
 
   const handleLoadMock = () => {
-    if (confirm('Apakah Anda ingin memuat 77 data pemeriksaan gigi dari Stan Pemeriksaan Gigi 30 Oktober 2025 ke dalam sesi ini? Data yang ada tidak akan terhapus.')) {
-      const mock = generateMockRespondents();
+    if (confirm('Apakah Anda ingin memuat dan menyimpan 40 data rekam medis responden lengkap ke dalam Firestore? Data yang ada tidak akan terhapus.')) {
+      const mock = generateMockRespondents(40);
       onLoadMockData(mock);
-      setSuccessMsg('77 Data survey simulasi 30 Oktober 2025 berhasil diunggah ke Cloud!');
+      setSuccessMsg('40 Data responden rekam medis berhasil disimpan ke Cloud Firestore!');
       setTimeout(() => setSuccessMsg(''), 4000);
     }
   };
@@ -124,7 +124,7 @@ export default function SessionManager({
               id="btn-load-mock"
             >
               <Database className="w-4 h-4 text-current" />
-              Muat Data 30 Okt 2025 {userRole !== 'admin' && '🔒'}
+              Buat & Simpan 40 Responden {userRole !== 'admin' && '🔒'}
             </button>
 
             {respondentsCount > 0 && (

@@ -1,10 +1,12 @@
 {
-  "projectId": "remixed-project-id",
-  "appId": "remixed-app-id",
-  "apiKey": "remixed-api-key",
-  "authDomain": "remixed-auth-domain",
-  "firestoreDatabaseId": "remixed-firestore-database-id",
-  "storageBucket": "remixed-storage-bucket",
-  "messagingSenderId": "remixed-messaging-sender-id",
-  "measurementId": "remixed-measurement-id"
+  "projectId": "gen-lang-client-0772109762",
+  "appId": "1:687527041729:web:6f002623cb34e083b01240",
+  "apiKey": "AIzaSyAD76YiV2yyNH1zxOXTvs1gUeK8m-VFaLM",
+  "authDomain": "gen-lang-client-0772109762.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-remixremixremixr-ecbf13fa-841d-4eff-ac1d-e6321a60d32f",
+  "storageBucket": "gen-lang-client-0772109762.firebasestorage.app",
+  "messagingSenderId": "687527041729",
+  "measurementId": "",
+  "oAuthClientId": "687527041729-oqg9g4cqr2ebr0i3nh7msla86pvd044c.apps.googleusercontent.com",
+  "recaptchaSiteKey": ""
 }

@@ -257,21 +257,21 @@ export default function RespondentsList({ respondents, onDeleteRespondent, onImp
           </span>
           
           <button
-            onClick={() => exportToPdf(respondents, "Rekapitulasi Survey")}
+            onClick={() => exportToPdf(respondents, "Laporan Bulanan & Rekap Analisis")}
             disabled={respondents.length === 0}
             className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-[10px] font-black uppercase tracking-wider rounded-xl shadow-xs cursor-pointer transition flex items-center gap-1.5"
-            title="Ekspor Laporan Epidemiologi Sesi Lengkap (PDF)"
+            title="Ekspor Laporan Bulanan & Rekapitulasi Epidemiologi 40 Responden (PDF)"
           >
-            <FileDown className="w-3.5 h-3.5" /> PDF Rekap Sesi
+            <FileDown className="w-3.5 h-3.5" /> PDF Laporan Bulanan & Rekap
           </button>
 
           <button
-            onClick={() => exportToExcel(respondents, "Data Sesi")}
+            onClick={() => exportToExcel(respondents, "Laporan Bulanan & Rekap Analisis")}
             disabled={respondents.length === 0}
             className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-[10px] font-black uppercase tracking-wider rounded-xl shadow-xs cursor-pointer transition flex items-center gap-1.5"
-            title="Ekspor Seluruh Responden ke Format Excel (XLSX)"
+            title="Ekspor Seluruh Responden ke Format Excel Laporan Bulanan (XLSX)"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5" /> Excel Responden
+            <FileSpreadsheet className="w-3.5 h-3.5" /> Excel Laporan Bulanan (40 Data)
           </button>
         </div>
 

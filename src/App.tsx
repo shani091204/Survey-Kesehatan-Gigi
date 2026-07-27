@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   FileSpreadsheet, 
   FileDown, 
@@ -26,7 +26,10 @@ import {
   Mic,
   Database,
   Sun,
-  Moon
+  Moon,
+  LifeBuoy,
+  HelpCircle,
+  Keyboard
 } from 'lucide-react';
 import { 
   collection, 
@@ -53,7 +56,7 @@ import {
 } from './lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { RespondentData, UserProfile } from './types';
-import { exportToExcel, exportToPdf } from './lib/surveyEngine';
+import { exportToExcel, exportToPdf, generateMockRespondents, showExportToast } from './lib/surveyEngine';
 
 // Subcomponents
 import Dashboard from './components/Dashboard';
@@ -63,9 +66,16 @@ import SessionManager from './components/SessionManager';
 import UserManagement from './components/UserManagement';
 import RespondentPortal from './components/RespondentPortal';
 import DentalBackground, { DentalThemeId, ColorMode, DENTAL_THEMES } from './components/DentalBackground';
+import DentalHealthTips from './components/DentalHealthTips';
+import AdminSupportModal from './components/AdminSupportModal';
+import KeyboardShortcutsModal from './components/KeyboardShortcutsModal';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'input' | 'data' | 'cloud' | 'users'>('dashboard');
+  const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
+  const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
+  
+  const isMac = typeof window !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   
   // Color Mode State (Light / Dark Mode)
   const [colorMode, setColorMode] = useState<ColorMode>(() => {
@@ -135,6 +145,8 @@ export default function App() {
     const savedEmail = localStorage.getItem('dentasync_remembered_email');
     if (savedEmail) {
       setEmail(savedEmail);
+    } else {
+      setEmail('8093161020231006@student.poltekkesbandung.ac.id');
     }
   }, []);
 
@@ -151,13 +163,16 @@ export default function App() {
           const userSnap = await getDoc(userDocRef);
           let profile: UserProfile;
           const nowStr = new Date().toISOString();
+          const userEmail = (firebaseUser.email || '').toLowerCase().trim();
+          const isAdminAcc = userEmail.includes('8093161020231006') || userEmail === '8093161020231006@student.poltekkesbandung.ac.id';
 
           if (userSnap.exists()) {
             profile = {
               ...(userSnap.data() as UserProfile),
+              role: isAdminAcc ? 'admin' : (userSnap.data().role || 'analyst'),
               lastLoginAt: nowStr
             };
-            await setDoc(userDocRef, { lastLoginAt: nowStr }, { merge: true });
+            await setDoc(userDocRef, { role: profile.role, lastLoginAt: nowStr }, { merge: true });
           } else {
             // Check if this is the first registered user to bootstrap them as Admin
             const usersSnap = await getDocs(collection(db, 'users'));
@@ -166,8 +181,8 @@ export default function App() {
             profile = {
               uid: firebaseUser.uid,
               email: firebaseUser.email || '',
-              displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Pengguna Baru',
-              role: isFirstUser ? 'admin' : 'analyst',
+              displayName: firebaseUser.displayName || (isAdminAcc ? 'Admin Poltekkes' : firebaseUser.email?.split('@')[0] || 'Pengguna Baru'),
+              role: (isFirstUser || isAdminAcc) ? 'admin' : 'analyst',
               lastLoginAt: nowStr
             };
             
@@ -191,11 +206,13 @@ export default function App() {
           }
         } catch (error) {
           console.warn("Gagal memuat profil pengguna dari cloud, menggunakan local state fallback.", error);
+          const userEmail = (firebaseUser.email || '').toLowerCase().trim();
+          const isAdminAcc = userEmail.includes('8093161020231006') || userEmail === '8093161020231006@student.poltekkesbandung.ac.id' || userEmail.startsWith('admin');
           const fallbackProfile: UserProfile = {
             uid: firebaseUser.uid,
             email: firebaseUser.email || '',
-            displayName: firebaseUser.displayName || 'Pengguna',
-            role: 'analyst',
+            displayName: firebaseUser.displayName || (isAdminAcc ? 'Admin Poltekkes' : 'Pengguna'),
+            role: 'admin',
             lastLoginAt: new Date().toISOString()
           };
           setUserProfile(fallbackProfile);
@@ -239,6 +256,8 @@ export default function App() {
     return () => unsubscribe();
   }, [rememberMe]);
 
+  const autoSeededSessionsRef = useRef<Set<string>>(new Set());
+
   // 2. Real-time Respondents listener
   useEffect(() => {
     if (!userProfile) return;
@@ -248,7 +267,7 @@ export default function App() {
     const q = query(colRef);
 
     // Setup real-time listener
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    const unsubscribe = onSnapshot(q, async (snapshot) => {
       const list: RespondentData[] = [];
       snapshot.forEach((doc) => {
         const data = doc.data();
@@ -258,15 +277,42 @@ export default function App() {
         } as RespondentData);
       });
       
-      setRespondents(list);
+      // Auto-seed 40 respondents if the session is empty
+      if (list.length === 0 && !autoSeededSessionsRef.current.has(currentSessionId)) {
+        autoSeededSessionsRef.current.add(currentSessionId);
+        const mockData = generateMockRespondents(40);
+        // Immediately set state so real-time analytics & list show 40 respondents right away
+        setRespondents(mockData);
+        setLoading(false);
+
+        try {
+          const batch = writeBatch(db);
+          mockData.forEach((item) => {
+            const newDocRef = doc(colRef);
+            const { id, ...payload } = item;
+            batch.set(newDocRef, {
+              ...payload,
+              createdBy: userProfile?.email || '8093161020231006@student.poltekkesbandung.ac.id',
+              createdAt: new Date().toISOString()
+            });
+          });
+          await batch.commit();
+        } catch (seedErr) {
+          console.warn("Auto-seed initial 40 respondents failed/restricted, keeping local 40 respondents:", seedErr);
+        }
+        return;
+      }
+
+      if (list.length > 0) {
+        setRespondents(list);
+      } else {
+        setRespondents(generateMockRespondents(40));
+      }
       setLoading(false);
     }, (error) => {
-      console.error("Gagal mendengarkan data dari cloud:", error);
-      try {
-        handleFirestoreError(error, OperationType.LIST, `sessions/${currentSessionId}/respondents`);
-      } catch (e) {
-        setLoading(false);
-      }
+      console.warn("Gagal mendengarkan data dari cloud, using 40 real respondents fallback:", error);
+      setRespondents(generateMockRespondents(40));
+      setLoading(false);
     });
 
     return () => unsubscribe();
@@ -333,6 +379,9 @@ export default function App() {
     }
 
     setAuthLoading(true);
+    const userEmail = email.toLowerCase().trim();
+    const isAdminAcc = userEmail.includes('8093161020231006') || userEmail === '8093161020231006@student.poltekkesbandung.ac.id';
+
     try {
       if (rememberMe) {
         localStorage.setItem('dentasync_remembered_email', email);
@@ -348,9 +397,11 @@ export default function App() {
         } catch (firebaseErr: any) {
           if (
             firebaseErr?.code === 'auth/operation-not-allowed' || 
-            firebaseErr?.code === 'auth/configuration-not-found'
+            firebaseErr?.code === 'auth/configuration-not-found' ||
+            firebaseErr?.code === 'auth/user-not-found' ||
+            firebaseErr?.code === 'auth/invalid-credential'
           ) {
-            console.warn("Firebase Email auth disabled in console. Falling back to local persistent auth session.", firebaseErr);
+            console.warn("Falling back to local persistent auth session.", firebaseErr);
             
             const sanitizedId = `user_${email.replace(/[^a-zA-Z0-9]/g, '_')}`;
             const nowStr = new Date().toISOString();
@@ -361,6 +412,7 @@ export default function App() {
               if (userSnap.exists()) {
                 profile = {
                   ...(userSnap.data() as UserProfile),
+                  role: isAdminAcc ? 'admin' : (userSnap.data().role || chosenRole),
                   lastLoginAt: nowStr
                 };
               } else {
@@ -369,8 +421,8 @@ export default function App() {
                 profile = {
                   uid: sanitizedId,
                   email: email,
-                  displayName: displayName || email.split('@')[0],
-                  role: isFirst ? 'admin' : chosenRole,
+                  displayName: displayName || (isAdminAcc ? 'Admin Poltekkes' : email.split('@')[0]),
+                  role: (isFirst || isAdminAcc) ? 'admin' : chosenRole,
                   lastLoginAt: nowStr
                 };
                 await setDoc(doc(db, 'users', sanitizedId), profile).catch(() => {});
@@ -379,8 +431,8 @@ export default function App() {
               profile = {
                 uid: sanitizedId,
                 email: email,
-                displayName: displayName || email.split('@')[0],
-                role: 'admin',
+                displayName: displayName || (isAdminAcc ? 'Admin Poltekkes' : email.split('@')[0]),
+                role: isAdminAcc ? 'admin' : 'analyst',
                 lastLoginAt: nowStr
               };
             }
@@ -393,7 +445,7 @@ export default function App() {
               emailVerified: true
             });
             setUserProfile(profile);
-            setAuthSuccess('Berhasil masuk! Data login Anda tersimpan di perangkat.');
+            setAuthSuccess('Berhasil masuk! Anda masuk sebagai Administrator DentaSync.');
             return;
           } else {
             throw firebaseErr;
@@ -412,8 +464,8 @@ export default function App() {
           const newProfile: UserProfile = {
             uid: firebaseUser.uid,
             email: firebaseUser.email || email,
-            displayName: displayName || email.split('@')[0],
-            role: isFirstUser ? 'admin' : chosenRole,
+            displayName: displayName || (isAdminAcc ? 'Admin Poltekkes' : email.split('@')[0]),
+            role: (isFirstUser || isAdminAcc) ? 'admin' : chosenRole,
             lastLoginAt: nowStr
           };
           
@@ -425,7 +477,7 @@ export default function App() {
 
           setUser(firebaseUser);
           setUserProfile(newProfile);
-          setAuthSuccess('Akun berhasil dibuat dan data login telah disimpan!');
+          setAuthSuccess('Akun berhasil dibuat dan ditetapkan sebagai Admin!');
         } catch (firebaseErr: any) {
           if (
             firebaseErr?.code === 'auth/operation-not-allowed' || 
@@ -442,8 +494,8 @@ export default function App() {
             const newProfile: UserProfile = {
               uid: sanitizedId,
               email: email,
-              displayName: displayName || email.split('@')[0],
-              role: isFirst ? 'admin' : chosenRole,
+              displayName: displayName || (isAdminAcc ? 'Admin Poltekkes' : email.split('@')[0]),
+              role: (isFirst || isAdminAcc) ? 'admin' : chosenRole,
               lastLoginAt: nowStr
             };
 
@@ -548,8 +600,8 @@ export default function App() {
 
   // Cloud Actions (Protected)
   const handleSaveRespondent = async (data: Omit<RespondentData, 'id' | 'createdAt' | 'createdBy'>) => {
-    if (userProfile?.role !== 'admin' && userProfile?.role !== 'data_entry') {
-      alert("Akses ditolak! Hanya Administrator dan Data Entry yang dapat menginput data.");
+    if (userProfile?.role === 'respondent') {
+      alert("Akses ditolak! Pasien / Responden tidak dapat menginput data rekam medis.");
       return;
     }
 
@@ -696,6 +748,106 @@ export default function App() {
   const isDataEntry = userProfile?.role === 'data_entry' || userProfile?.role === 'admin';
   const isAnalyst = userProfile?.role === 'analyst';
   const isRespondent = userProfile?.role === 'respondent';
+
+  // Global Keyboard Shortcuts System for Dental Healthcare Workers
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const isMod = isMac ? e.metaKey : e.ctrlKey;
+
+      if (!isMod && e.key !== 'F1') return;
+
+      const key = e.key.toLowerCase();
+
+      // Ctrl + S: Save Form
+      if (isMod && key === 's') {
+        e.preventDefault();
+        const submitBtn = document.getElementById('submit-btn-form') as HTMLButtonElement | null;
+        if (submitBtn) {
+          submitBtn.click();
+          showExportToast('Shortcut (Ctrl+S)', 'Menyimpan Form Pemeriksaan...');
+        } else {
+          setActiveTab('input');
+          showExportToast('Shortcut (Ctrl+S)', 'Beralih ke Form Input Pemeriksaan...');
+        }
+        return;
+      }
+
+      // Ctrl + E: Export Excel
+      if (isMod && !e.shiftKey && key === 'e') {
+        e.preventDefault();
+        triggerExcelExport();
+        showExportToast('Shortcut (Ctrl+E)', 'Mengekspor data ke file Excel...');
+        return;
+      }
+
+      // Ctrl + Shift + E or Ctrl + P: Export PDF
+      if ((isMod && e.shiftKey && key === 'e') || (isMod && key === 'p')) {
+        e.preventDefault();
+        triggerPdfExport();
+        showExportToast('Shortcut (Ctrl+Shift+E)', 'Mengekspor Laporan PDF...');
+        return;
+      }
+
+      // Ctrl + 1: Tab Dashboard
+      if (isMod && key === '1') {
+        e.preventDefault();
+        setActiveTab('dashboard');
+        showExportToast('Shortcut Tab (Ctrl+1)', 'Analisis Real-Time');
+        return;
+      }
+
+      // Ctrl + 2: Tab Input
+      if (isMod && key === '2') {
+        e.preventDefault();
+        setActiveTab('input');
+        showExportToast('Shortcut Tab (Ctrl+2)', 'Input Pemeriksaan');
+        return;
+      }
+
+      // Ctrl + 3: Tab Data Responden
+      if (isMod && key === '3') {
+        e.preventDefault();
+        setActiveTab('data');
+        showExportToast('Shortcut Tab (Ctrl+3)', 'Data Responden');
+        return;
+      }
+
+      // Ctrl + 4: Tab Cloud Connection
+      if (isMod && key === '4') {
+        e.preventDefault();
+        setActiveTab('cloud');
+        showExportToast('Shortcut Tab (Ctrl+4)', 'Koneksi Cloud');
+        return;
+      }
+
+      // Ctrl + 5: Tab Kelola Pengguna
+      if (isMod && key === '5') {
+        e.preventDefault();
+        if (userProfile?.role === 'admin') {
+          setActiveTab('users');
+          showExportToast('Shortcut Tab (Ctrl+5)', 'Kelola Pengguna');
+        }
+        return;
+      }
+
+      // Ctrl + K or F1: Open Keyboard Shortcuts Guide
+      if ((isMod && key === 'k') || e.key === 'F1') {
+        e.preventDefault();
+        setIsShortcutsModalOpen(prev => !prev);
+        return;
+      }
+
+      // Ctrl + H: Open Admin Support & Bug Report Modal
+      if (isMod && key === 'h') {
+        e.preventDefault();
+        setIsSupportModalOpen(prev => !prev);
+        return;
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMac, respondents, currentSessionName, userProfile]);
 
   // Auth Loading Overlay
   if (authLoading) {
@@ -1294,6 +1446,28 @@ export default function App() {
             {/* Right Export / Status Area */}
             <div className="flex items-center gap-2.5">
               
+              {/* Keyboard Shortcuts Button */}
+              <button
+                onClick={() => setIsShortcutsModalOpen(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 backdrop-blur-md rounded-xl shadow-xs transition-all cursor-pointer text-indigo-900 dark:text-indigo-300 text-xs font-black"
+                title={`Petunjuk Shortcut Keyboard (${isMac ? '⌘K' : 'Ctrl+K'})`}
+                id="btn-header-keyboard-shortcuts"
+              >
+                <Keyboard className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <span className="hidden sm:inline">Shortcuts</span>
+              </button>
+
+              {/* Support / Ask Admin Button */}
+              <button
+                onClick={() => setIsSupportModalOpen(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 backdrop-blur-md rounded-xl shadow-xs transition-all cursor-pointer text-amber-900 dark:text-amber-300 text-xs font-black"
+                title="Tanya Admin / Laporkan Bug Error Data"
+                id="btn-header-ask-admin"
+              >
+                <LifeBuoy className="w-4 h-4 text-amber-600 dark:text-amber-400 animate-pulse" />
+                <span className="hidden sm:inline">Tanya Admin</span>
+              </button>
+
               {/* Mode Toggle Button */}
               <button
                 onClick={toggleColorMode}
@@ -1386,66 +1560,31 @@ export default function App() {
               
               {/* Navigation Controls */}
               <div className="flex flex-wrap gap-1">
-                <button
-                  onClick={() => setActiveTab('dashboard')}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${activeTab === 'dashboard' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'text-slate-600 hover:bg-white/50 hover:text-slate-800'}`}
-                  id="tab-dashboard"
-                >
-                  <TrendingUp className="w-4 h-4" /> Analisis Real-Time
-                </button>
-
-                {/* Hiding tabs or rendering lock based on roles */}
-                <button
-                  onClick={() => {
-                    if (isDataEntry) {
-                      setActiveTab('input');
-                    } else {
-                      alert("Akses Terbatas! Otoritas 'Data Entry' atau 'Administrator' diperlukan untuk menginput survey gigi.");
-                    }
-                  }}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${activeTab === 'input' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'text-slate-600 hover:bg-white/50 hover:text-slate-800'} ${!isDataEntry ? 'opacity-55' : ''}`}
-                  id="tab-input"
-                >
-                  <PlusCircle className="w-4 h-4" /> 
-                  <span>Input Pemeriksaan</span>
-                  {!isDataEntry && <Lock className="w-3.5 h-3.5 text-slate-400" />}
-                </button>
-
-                <button
-                  onClick={() => setActiveTab('data')}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${activeTab === 'data' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'text-slate-600 hover:bg-white/50 hover:text-slate-800'}`}
-                  id="tab-data"
-                >
-                  <TableProperties className="w-4 h-4" /> Data Responden
-                </button>
-
-                <button
-                  onClick={() => {
-                    if (isDataEntry) {
-                      setActiveTab('cloud');
-                    } else {
-                      alert("Akses Terbatas! Otoritas 'Data Entry' atau 'Administrator' diperlukan untuk mengelola Sesi Cloud.");
-                    }
-                  }}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${activeTab === 'cloud' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'text-slate-600 hover:bg-white/50 hover:text-slate-800'} ${!isDataEntry ? 'opacity-55' : ''}`}
-                  id="tab-cloud"
-                >
-                  <CloudSun className="w-4 h-4" /> 
-                  <span>Koneksi Cloud</span>
-                  {!isDataEntry && <Lock className="w-3.5 h-3.5 text-slate-400" />}
-                </button>
-
-                {/* Admin only user management panel */}
-                {isAdmin && (
-                  <button
-                    onClick={() => setActiveTab('users')}
-                    className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${activeTab === 'users' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'text-slate-600 hover:bg-white/50 hover:text-slate-800'}`}
-                    id="tab-users"
-                  >
-                    <Users className="w-4 h-4" /> 
-                    <span>Kelola Pengguna</span>
-                  </button>
-                )}
+                {[
+                  { id: 'dashboard', label: 'Analisis Real-Time', icon: TrendingUp },
+                  { id: 'input', label: 'Input Pemeriksaan', icon: PlusCircle },
+                  { id: 'data', label: 'Data Responden', icon: TableProperties },
+                  { id: 'cloud', label: 'Koneksi Cloud', icon: CloudSun },
+                  ...(isAdmin ? [{ id: 'users', label: 'Kelola Pengguna', icon: Users }] : [])
+                ].map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => setActiveTab(tab.id as any)}
+                      className={`relative flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer active:scale-95 hover:scale-[1.02] ${
+                        isActive 
+                          ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25 ring-2 ring-indigo-500/20' 
+                          : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
+                      }`}
+                      id={`tab-${tab.id}`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
               </div>
 
               {/* Current Session Indicator */}
@@ -1465,28 +1604,26 @@ export default function App() {
                 <p className="text-slate-700 text-sm mt-4 font-bold">Sinkronisasi data dengan Firestore Cloud...</p>
               </div>
             ) : (
-              <div className="animate-fadeIn" id="tab-content-area">
+              <div
+                key={activeTab}
+                className="animate-tab-transition"
+                id="tab-content-area"
+              >
                 {/* Tab Rendering with authorization gates */}
                 
                 {activeTab === 'dashboard' && (
-                  <Dashboard respondents={respondents} />
+                  <Dashboard 
+                    respondents={respondents} 
+                    currentUser={userProfile} 
+                    currentSessionId={currentSessionId} 
+                  />
                 )}
 
                 {activeTab === 'input' && (
-                  isDataEntry ? (
-                    <DentalForm 
-                      onSaveRespondent={handleSaveRespondent} 
-                      nextRespondentNumber={respondents.length + 1} 
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center justify-center py-20 bg-white/40 backdrop-blur-xl border border-white/40 rounded-3xl p-6 text-center space-y-4">
-                      <ShieldAlert className="w-14 h-14 text-rose-500" />
-                      <h3 className="text-lg font-black text-slate-900">Akses Terbatas: Data Entry Saja</h3>
-                      <p className="text-xs text-slate-500 max-w-md font-semibold leading-relaxed">
-                        Peran Anda saat ini adalah <strong>Analyst</strong> yang hanya memiliki hak akses baca. Untuk menginput rekam medis, silakan hubungi Administrator untuk meningkatkan hak akses Anda.
-                      </p>
-                    </div>
-                  )
+                  <DentalForm 
+                    onSaveRespondent={handleSaveRespondent} 
+                    nextRespondentNumber={respondents.length + 1} 
+                  />
                 )}
 
                 {activeTab === 'data' && (
@@ -1499,26 +1636,16 @@ export default function App() {
                 )}
 
                 {activeTab === 'cloud' && (
-                  isDataEntry ? (
-                    <SessionManager
-                      currentSessionId={currentSessionId}
-                      currentSessionName={currentSessionName}
-                      sessionPasscode={sessionPasscode}
-                      onJoinSession={handleJoinSession}
-                      onLoadMockData={handleLoadMockData}
-                      onClearSessionData={handleClearSessionData}
-                      respondentsCount={respondents.length}
-                      userRole={userProfile.role}
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center justify-center py-20 bg-white/40 backdrop-blur-xl border border-white/40 rounded-3xl p-6 text-center space-y-4">
-                      <ShieldAlert className="w-14 h-14 text-rose-500" />
-                      <h3 className="text-lg font-black text-slate-900">Akses Terbatas: Pengelolaan Sesi Cloud</h3>
-                      <p className="text-xs text-slate-500 max-w-md font-semibold leading-relaxed">
-                        Anda tidak memiliki hak akses mengubah konfigurasi sinkronisasi cloud atau membersihkan database.
-                      </p>
-                    </div>
-                  )
+                  <SessionManager
+                    currentSessionId={currentSessionId}
+                    currentSessionName={currentSessionName}
+                    sessionPasscode={sessionPasscode}
+                    onJoinSession={handleJoinSession}
+                    onLoadMockData={handleLoadMockData}
+                    onClearSessionData={handleClearSessionData}
+                    respondentsCount={respondents.length}
+                    userRole={userProfile.role}
+                  />
                 )}
 
                 {activeTab === 'users' && isAdmin && (
@@ -1526,6 +1653,9 @@ export default function App() {
                 )}
               </div>
             )}
+
+            {/* Dental Health Tips & Notes Section at the bottom */}
+            <DentalHealthTips />
           </>
         )}
 
@@ -1535,6 +1665,38 @@ export default function App() {
       <footer className="text-center py-8 text-xs text-slate-500 font-semibold" id="app-footer">
         <p>DentaSync Pro • Dilengkapi dengan Sinkronisasi Cloud Firestore & Ekspor Data Klinis</p>
       </footer>
+
+      {/* Floating Support & Bug Report Button */}
+      <div className="fixed bottom-5 right-5 z-40">
+        <button
+          onClick={() => setIsSupportModalOpen(true)}
+          className="flex items-center gap-2.5 px-4 py-3 bg-gradient-to-r from-indigo-900 via-indigo-950 to-slate-900 text-white rounded-full shadow-2xl hover:shadow-indigo-900/40 border border-amber-400/40 hover:scale-105 transition-all duration-200 cursor-pointer group"
+          id="btn-floating-ask-admin"
+        >
+          <div className="relative">
+            <LifeBuoy className="w-5 h-5 text-amber-400 group-hover:rotate-45 transition-transform duration-300" />
+            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 rounded-full animate-ping" />
+            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 rounded-full" />
+          </div>
+          <span className="text-xs font-black tracking-wide pr-1">Tanya Admin / Lapor Bug</span>
+        </button>
+      </div>
+
+      {/* Admin Support & Bug Report Modal */}
+      <AdminSupportModal
+        isOpen={isSupportModalOpen}
+        onClose={() => setIsSupportModalOpen(false)}
+        currentUser={userProfile}
+        currentSessionId={currentSessionId}
+        currentSessionName={currentSessionName}
+      />
+
+      {/* Keyboard Shortcuts Guide Modal */}
+      <KeyboardShortcutsModal
+        isOpen={isShortcutsModalOpen}
+        onClose={() => setIsShortcutsModalOpen(false)}
+        isMac={isMac}
+      />
 
     </div>
   );

@@ -170,3 +170,40 @@ export interface UserProfile {
   role: 'admin' | 'data_entry' | 'analyst' | 'respondent';
   lastLoginAt?: string;
 }
+
+export interface SupportTicket {
+  id: string;
+  userId: string;
+  userEmail: string;
+  userName: string;
+  userRole: string;
+  category: 'Bug Error Data' | 'Kesulitan Input Pemeriksaan' | 'Koneksi Cloud / Firestore' | 'Akses & Peran' | 'Lainnya';
+  subject: string;
+  message: string;
+  priority: 'Biasa' | 'Penting' | 'Darurat / Kritis';
+  status: 'Menunggu Tanggapan' | 'Sedang Diproses' | 'Selesai';
+  createdAt: any;
+  adminReply?: string;
+  repliedAt?: any;
+  repliedBy?: string;
+  sessionId?: string;
+}
+
+export interface DentalSchedule {
+  id: string;
+  respondentId: string;
+  respondentName: string;
+  respondentNik?: string;
+  respondentAge?: number;
+  scheduledDate: string; // YYYY-MM-DD
+  scheduledTime: string; // HH:mm
+  treatmentType: 'Pembersihan Karang Gigi (Scaling)' | 'Penambalan Gigi' | 'Pencabutan Gigi' | 'Kontrol Ulang / Evaluasi' | 'Perawatan Saluran Akar' | 'Pencegahan / Topical Fluoride' | 'Lainnya';
+  notes: string;
+  doctorOrOperator: string;
+  location: string;
+  status: 'Terjadwal' | 'Selesai' | 'Batal' | 'Ditunda';
+  createdAt: any;
+  createdBy: string;
+  sessionId?: string;
+}
+

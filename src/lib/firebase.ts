@@ -36,8 +36,11 @@ const databaseId = isPlaceholder
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 
-// Initialize Firestore with the custom database ID
-const db = initializeFirestore(app, {}, databaseId);
+// Initialize Firestore with long polling settings for reliable connectivity in container and sandbox environments
+const db = initializeFirestore(app, {
+  experimentalForceLongPolling: true,
+  experimentalAutoDetectLongPolling: true
+}, databaseId);
 
 // Initialize Auth
 const auth = getAuth(app);

@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Save, RefreshCw, Smile, ShieldAlert, HeartPulse, Activity, UserPlus, Sparkles, Mic, MicOff, Volume2, VolumeX, Check, ChevronDown, ChevronUp, AlertCircle, UploadCloud } from 'lucide-react';
+import { Save, RefreshCw, Smile, ShieldAlert, HeartPulse, Activity, UserPlus, Sparkles, Mic, MicOff, Volume2, VolumeX, Check, ChevronDown, ChevronUp, AlertCircle, UploadCloud, RotateCcw } from 'lucide-react';
 import { RespondentData, DeciduousTeethState, PermanentTeethState, SoftTissueExam, SoftTissueLocation, LesiDetail } from '../types';
 import Odontogram from './Odontogram';
-import { calculateAutomaticFields } from '../lib/surveyEngine';
+import { calculateAutomaticFields, showExportToast } from '../lib/surveyEngine';
 
 const initialSoftTissueLocation = (): SoftTissueLocation => ({
   status: 'Normal',
@@ -217,6 +217,11 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
 
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
+
+  // Auto-Save / LocalStorage Draft States
+  const [draftAvailable, setDraftAvailable] = useState(false);
+  const [draftTimestamp, setDraftTimestamp] = useState<string | null>(null);
+  const [lastAutoSaveTime, setLastAutoSaveTime] = useState<string | null>(null);
 
   // Voice Command States & Config
   const [voiceActive, setVoiceActive] = useState(false);
@@ -537,6 +542,189 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
       }
     };
   }, [voiceActive]);
+
+  // Check for saved draft in localStorage on initial mount
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('dentasync_draft_dental_form');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.timestamp) {
+          setDraftAvailable(true);
+          const timeFormatted = new Date(parsed.timestamp).toLocaleTimeString('id-ID', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+          });
+          setDraftTimestamp(timeFormatted);
+        }
+      }
+    } catch (err) {
+      console.warn('Gagal membaca draf dari localStorage', err);
+    }
+  }, []);
+
+  const restoreDraft = () => {
+    try {
+      const saved = localStorage.getItem('dentasync_draft_dental_form');
+      if (!saved) return;
+      const draft = JSON.parse(saved);
+
+      if (draft.nama) setNama(draft.nama);
+      if (draft.umur !== undefined) setUmur(draft.umur);
+      if (draft.jenisKelamin) setJenisKelamin(draft.jenisKelamin);
+      if (draft.pendidikan) setPendidikan(draft.pendidikan);
+      if (draft.pekerjaan) setPekerjaan(draft.pekerjaan);
+      if (draft.beratBadan !== undefined) setBeratBadan(draft.beratBadan);
+      if (draft.tinggiBadan !== undefined) setTinggiBadan(draft.tinggiBadan);
+      if (draft.nomorHp !== undefined) setNomorHp(draft.nomorHp);
+      if (draft.agama !== undefined) setAgama(draft.agama);
+      if (draft.suku !== undefined) setSuku(draft.suku);
+      if (draft.bangsa !== undefined) setBangsa(draft.bangsa);
+      if (draft.tempatLahir !== undefined) setTempatLahir(draft.tempatLahir);
+      if (draft.tanggalLahir !== undefined) setTanggalLahir(draft.tanggalLahir);
+      if (draft.alergi !== undefined) setAlergi(draft.alergi);
+      if (draft.sekolah !== undefined) setSekolah(draft.sekolah);
+      if (draft.wilayah !== undefined) setWilayah(draft.wilayah);
+
+      if (draft.debrisIndex !== undefined) setDebrisIndex(draft.debrisIndex);
+      if (draft.calculusIndex !== undefined) setCalculusIndex(draft.calculusIndex);
+      if (draft.cpiScore !== undefined) setCpiScore(draft.cpiScore);
+      if (draft.gingivitis !== undefined) setGingivitis(draft.gingivitis);
+      if (draft.fluorosis !== undefined) setFluorosis(draft.fluorosis);
+      if (draft.maloklusi !== undefined) setMaloklusi(draft.maloklusi);
+      if (draft.stomatitis !== undefined) setStomatitis(draft.stomatitis);
+
+      if (draft.softTissueExam) setSoftTissueExam(draft.softTissueExam);
+      if (draft.bibir) setBibir(draft.bibir);
+      if (draft.kelenjarSaliva) setKelenjarSaliva(draft.kelenjarSaliva);
+      if (draft.tmj) setTmj(draft.tmj);
+      if (draft.kelenjarLimfe) setKelenjarLimfe(draft.kelenjarLimfe);
+      if (draft.kalkulusStatus) setKalkulusStatus(draft.kalkulusStatus);
+      if (draft.plakStatus) setPlakStatus(draft.plakStatus);
+      if (draft.periodontitisStatus) setPeriodontitisStatus(draft.periodontitisStatus);
+      if (draft.mobilitasGigi) setMobilitasGigi(draft.mobilitasGigi);
+      if (draft.poketPeriodontal) setPoketPeriodontal(draft.poketPeriodontal);
+      if (draft.furkasiStatus) setFurkasiStatus(draft.furkasiStatus);
+      if (draft.abrasiStatus) setAbrasiStatus(draft.abrasiStatus);
+      if (draft.atrisiStatus) setAtrisiStatus(draft.atrisiStatus);
+      if (draft.erosiStatus) setErosiStatus(draft.erosiStatus);
+      if (draft.hipoplasiaEmail) setHipoplasiaEmail(draft.hipoplasiaEmail);
+      if (draft.gigiImpaksi) setGigiImpaksi(draft.gigiImpaksi);
+      if (draft.gigiHilang) setGigiHilang(draft.gigiHilang);
+      if (draft.gigiSupernumerary) setGigiSupernumerary(draft.gigiSupernumerary);
+      if (draft.kelainanPerkembanganGigi) setKelainanPerkembanganGigi(draft.kelainanPerkembanganGigi);
+
+      if (draft.keluhanUtama !== undefined) setKeluhanUtama(draft.keluhanUtama);
+      if (draft.diagnosis !== undefined) setDiagnosis(draft.diagnosis);
+      if (draft.rencanaPerawatan !== undefined) setRencanaPerawatan(draft.rencanaPerawatan);
+      if (draft.catatanPemeriksaan !== undefined) setCatatanPemeriksaan(draft.catatanPemeriksaan);
+
+      if (draft.teethStatus) setTeethStatus(draft.teethStatus);
+
+      if (draft.gusiBerdarah !== undefined) setGusiBerdarah(draft.gusiBerdarah);
+      if (draft.lesiMukosaOral !== undefined) setLesiMukosaOral(draft.lesiMukosaOral);
+
+      if (draft.perluPerawatanSegera !== undefined) setPerluPerawatanSegera(draft.perluPerawatanSegera);
+      if (draft.perluPerawatanTidakSegera !== undefined) setPerluPerawatanTidakSegera(draft.perluPerawatanTidakSegera);
+      if (draft.perluDirujuk !== undefined) setPerluDirujuk(draft.perluDirujuk);
+      if (draft.dirujukKe) setDirujukKe(draft.dirujukKe);
+
+      setDraftAvailable(false);
+      showExportToast('Draf Dipulihkan', 'Data pemeriksaan yang tersimpan otomatis berhasil dimuat kembali!');
+    } catch (err) {
+      console.error('Gagal memulihkan draf', err);
+    }
+  };
+
+  const clearDraft = () => {
+    try {
+      localStorage.removeItem('dentasync_draft_dental_form');
+    } catch (e) {
+      // ignore
+    }
+    setDraftAvailable(false);
+    setLastAutoSaveTime(null);
+  };
+
+  // Debounced Auto-Save to localStorage whenever form values change
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const draftPayload = {
+        timestamp: Date.now(),
+        nama,
+        umur,
+        jenisKelamin,
+        pendidikan,
+        pekerjaan,
+        beratBadan,
+        tinggiBadan,
+        nomorHp,
+        agama,
+        suku,
+        bangsa,
+        tempatLahir,
+        tanggalLahir,
+        alergi,
+        sekolah,
+        wilayah,
+        debrisIndex,
+        calculusIndex,
+        cpiScore,
+        gingivitis,
+        fluorosis,
+        maloklusi,
+        stomatitis,
+        softTissueExam,
+        bibir,
+        kelenjarSaliva,
+        tmj,
+        kelenjarLimfe,
+        kalkulusStatus,
+        plakStatus,
+        periodontitisStatus,
+        mobilitasGigi,
+        poketPeriodontal,
+        furkasiStatus,
+        abrasiStatus,
+        atrisiStatus,
+        erosiStatus,
+        hipoplasiaEmail,
+        gigiImpaksi,
+        gigiHilang,
+        gigiSupernumerary,
+        kelainanPerkembanganGigi,
+        keluhanUtama,
+        diagnosis,
+        rencanaPerawatan,
+        catatanPemeriksaan,
+        teethStatus,
+        gusiBerdarah,
+        lesiMukosaOral,
+        perluPerawatanSegera,
+        perluPerawatanTidakSegera,
+        perluDirujuk,
+        dirujukKe
+      };
+      try {
+        localStorage.setItem('dentasync_draft_dental_form', JSON.stringify(draftPayload));
+        const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        setLastAutoSaveTime(timeStr);
+      } catch (e) {
+        console.warn('Gagal menyimpan draf ke localStorage:', e);
+      }
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, [
+    nama, umur, jenisKelamin, pendidikan, pekerjaan, beratBadan, tinggiBadan, nomorHp, agama, suku,
+    bangsa, tempatLahir, tanggalLahir, alergi, sekolah, wilayah, debrisIndex, calculusIndex, cpiScore,
+    gingivitis, fluorosis, maloklusi, stomatitis, softTissueExam, bibir, kelenjarSaliva, tmj, kelenjarLimfe,
+    kalkulusStatus, plakStatus, periodontitisStatus, mobilitasGigi, poketPeriodontal, furkasiStatus, abrasiStatus,
+    atrisiStatus, erosiStatus, hipoplasiaEmail, gigiImpaksi, gigiHilang, gigiSupernumerary, kelainanPerkembanganGigi,
+    keluhanUtama, diagnosis, rencanaPerawatan, catatanPemeriksaan, teethStatus, gusiBerdarah, lesiMukosaOral,
+    perluPerawatanSegera, perluPerawatanTidakSegera, perluDirujuk, dirujukKe
+  ]);
 
   // Set default nama based on respondent number
   useEffect(() => {
@@ -899,7 +1087,54 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
   const deft = (gigiSulung.karies || 0) + (gigiSulung.dicabutKaries || 0) + (gigiSulung.tumpatanTanpaKaries || 0);
   const dmft = (gigiTetap.karies || 0) + (gigiTetap.dicabutKaries || 0) + (gigiTetap.tumpatanTanpaKaries || 0);
 
+  // Real-time Medical Data Integrity Validation
+  const valNama = nama.trim().length >= 2;
+  const valUmur = typeof umur === 'number' && umur >= 1 && umur <= 120;
+  const valJenisKelamin = Boolean(jenisKelamin);
+  const valPendidikan = Boolean(pendidikan);
+  const valPekerjaan = Boolean(pekerjaan);
+  const valSekolah = sekolah.trim().length >= 2;
+  const valWilayah = wilayah.trim().length >= 2;
+  const valBeratBadan = typeof beratBadan === 'number' && beratBadan > 0;
+  const valTinggiBadan = typeof tinggiBadan === 'number' && tinggiBadan > 0;
+  const valNomorHp = nomorHp.trim().replace(/\D/g, '').length >= 8;
+  const valAgama = Boolean(agama);
+  const valSuku = suku.trim().length >= 2;
+  const valBangsa = bangsa.trim().length >= 2;
+  const valTempatLahir = tempatLahir.trim().length >= 2;
+  const valTanggalLahir = Boolean(tanggalLahir);
+  const valAlergi = alergi.trim().length >= 1;
+
+  const validationItems = [
+    valNama, valUmur, valJenisKelamin, valPendidikan, valPekerjaan, valSekolah,
+    valWilayah, valBeratBadan, valTinggiBadan, valNomorHp, valAgama, valSuku,
+    valBangsa, valTempatLahir, valTanggalLahir, valAlergi
+  ];
+  const validFieldsCount = validationItems.filter(Boolean).length;
+  const totalRequiredFields = validationItems.length;
+  const integrityScore = Math.round((validFieldsCount / totalRequiredFields) * 100);
+
+  const renderValBadge = (isValid: boolean, label = "Valid", invalidLabel = "Wajib Diisi") => (
+    <span className={`inline-flex items-center gap-1 text-[9px] font-black px-2 py-0.5 rounded-md border transition-all ${
+      isValid 
+        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-800' 
+        : 'bg-rose-500/15 border-rose-500/40 text-rose-800'
+    }`}>
+      {isValid ? <Check className="w-3 h-3 text-emerald-600 shrink-0" /> : <AlertCircle className="w-3 h-3 text-rose-600 shrink-0" />}
+      {isValid ? label : invalidLabel}
+    </span>
+  );
+
+  const getInputValidationClass = (isValid: boolean, extraClasses = '') => (
+    `w-full px-3.5 py-2.5 glass-input rounded-xl text-slate-800 text-sm focus:outline-none transition-all duration-200 ${
+      isValid 
+        ? 'border-2 border-emerald-500/70 bg-emerald-500/5 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20' 
+        : 'border-2 border-rose-500/70 bg-rose-500/5 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20'
+    } ${extraClasses}`
+  );
+
   const resetForm = () => {
+    clearDraft();
     setNama(`Responden #${nextRespondentNumber}`);
     setUmur(8);
     setJenisKelamin('Laki-laki');
@@ -1038,6 +1273,7 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
       const respondentPayload = calculateAutomaticFields(basePayload);
 
       await onSaveRespondent(respondentPayload);
+      clearDraft();
       setSuccess(true);
       setNama(''); // triggers reset in useEffect
       setTimeout(() => {
@@ -1073,6 +1309,42 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6 max-w-5xl mx-auto pb-12 p-2" id="dental-form-root">
+      {/* Draft restoration alert */}
+      {draftAvailable && (
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-amber-950 shadow-sm animate-fade-in">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-amber-500/20 rounded-xl text-amber-700 border border-amber-400/30 shrink-0">
+              <UploadCloud className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="text-xs font-black uppercase tracking-wider text-amber-950 flex items-center gap-1.5">
+                <span>Draf Pemeriksaan Belum Selesai Ditemukan</span>
+                <span className="text-[10px] bg-amber-200/80 text-amber-900 px-2 py-0.5 rounded-md font-bold">Auto-Save</span>
+              </h4>
+              <p className="text-xs font-semibold text-amber-800/90 mt-0.5">
+                Data tersimpan otomatis pada pukul <strong>{draftTimestamp}</strong>. Apakah Anda ingin memulihkan isian pemeriksaan ini?
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={restoreDraft}
+              className="flex-1 sm:flex-initial px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-xs cursor-pointer transition flex items-center justify-center gap-1.5"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Pulihkan Draf
+            </button>
+            <button
+              type="button"
+              onClick={clearDraft}
+              className="flex-1 sm:flex-initial px-3.5 py-2 bg-slate-200/80 hover:bg-slate-300/80 text-slate-700 font-bold text-xs rounded-xl cursor-pointer transition"
+            >
+              Abaikan
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Header Presets */}
       <div className="glass-panel rounded-2xl p-4 border border-white/45 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
         <div>
@@ -1259,26 +1531,68 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
         <div className="space-y-6 lg:col-span-1">
           {/* Identitas Card */}
           <div className="glass-panel rounded-3xl border border-white/40 p-5 shadow-md space-y-4">
-            <h3 className="text-sm font-black text-indigo-950 border-b border-white/20 pb-3 flex items-center gap-2 uppercase tracking-wider">
-              <Smile className="w-5 h-5 text-indigo-600" /> I. Identitas Responden (Wajib Lengkap)
-            </h3>
+            <div className="flex items-center justify-between border-b border-white/20 pb-3">
+              <h3 className="text-sm font-black text-indigo-950 flex items-center gap-2 uppercase tracking-wider">
+                <Smile className="w-5 h-5 text-indigo-600" /> I. Identitas Responden
+              </h3>
+              <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border shadow-2xs ${
+                integrityScore === 100 
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-800' 
+                  : 'bg-amber-500/15 border-amber-500/40 text-amber-800'
+              }`}>
+                {validFieldsCount}/{totalRequiredFields} Valid ({integrityScore}%)
+              </span>
+            </div>
+
+            {/* Real-time Data Integrity Meter */}
+            <div className={`p-3 rounded-2xl border transition-all duration-300 ${
+              integrityScore === 100 
+                ? 'bg-emerald-500/10 border-emerald-500/30' 
+                : 'bg-amber-500/10 border-amber-500/30'
+            }`}>
+              <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider mb-1.5">
+                <span className="flex items-center gap-1.5 text-indigo-950">
+                  <ShieldAlert className={`w-3.5 h-3.5 ${integrityScore === 100 ? 'text-emerald-600' : 'text-amber-600'}`} />
+                  Integritas Data Medis
+                </span>
+                <span className={integrityScore === 100 ? 'text-emerald-800 font-black' : 'text-amber-800 font-bold'}>
+                  {integrityScore === 100 ? 'Siap Disimpan Ke Cloud' : 'Lengkapi Field Bermarkers Merah'}
+                </span>
+              </div>
+              <div className="w-full bg-slate-200/80 rounded-full h-1.5 overflow-hidden">
+                <div 
+                  className={`h-full transition-all duration-300 rounded-full ${integrityScore === 100 ? 'bg-emerald-500' : 'bg-amber-500'}`} 
+                  style={{ width: `${integrityScore}%` }}
+                />
+              </div>
+            </div>
             
             <div className="space-y-3.5">
               <div>
-                <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest mb-1.5 flex items-center gap-1">Nama / Kode Responden <span className="text-rose-600 font-extrabold text-xs">*</span></label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest flex items-center gap-1">
+                    Nama / Kode Responden <span className="text-rose-600 font-extrabold text-xs">*</span>
+                  </label>
+                  {renderValBadge(valNama, "Valid", "Min 2 Karakter")}
+                </div>
                 <input
                   type="text"
                   required
                   value={nama}
                   onChange={e => setNama(e.target.value)}
-                  className="w-full px-3.5 py-2.5 glass-input rounded-xl text-slate-800 text-sm focus:outline-none transition-all placeholder-slate-400 font-medium"
+                  className={getInputValidationClass(valNama, "placeholder-slate-400 font-medium")}
                   placeholder="Nama Lengkap / Anonim"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest mb-1.5 flex items-center gap-1">Umur (Tahun) <span className="text-rose-600 font-extrabold text-xs">*</span></label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest flex items-center gap-1">
+                      Umur (Tahun) <span className="text-rose-600 font-extrabold text-xs">*</span>
+                    </label>
+                    {renderValBadge(valUmur, "Valid", "1-120 Thn")}
+                  </div>
                   <input
                     type="number"
                     min="1"
@@ -1286,15 +1600,20 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
                     required
                     value={umur || ''}
                     onChange={e => handleAgeChange(parseInt(e.target.value) || 0)}
-                    className="w-full px-3.5 py-2.5 glass-input rounded-xl text-slate-800 text-sm font-bold font-mono focus:outline-none transition-all"
+                    className={getInputValidationClass(valUmur, "font-bold font-mono")}
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest mb-1.5 flex items-center gap-1">Jenis Kelamin <span className="text-rose-600 font-extrabold text-xs">*</span></label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest flex items-center gap-1">
+                      Jenis Kelamin <span className="text-rose-600 font-extrabold text-xs">*</span>
+                    </label>
+                    {renderValBadge(valJenisKelamin)}
+                  </div>
                   <select
                     value={jenisKelamin}
                     onChange={e => setJenisKelamin(e.target.value as any)}
-                    className="w-full px-3.5 py-2.5 glass-input rounded-xl text-slate-800 text-sm font-bold focus:outline-none transition-all cursor-pointer"
+                    className={getInputValidationClass(valJenisKelamin, "font-bold cursor-pointer")}
                   >
                     <option value="Laki-laki">Laki-laki</option>
                     <option value="Perempuan">Perempuan</option>
@@ -1303,11 +1622,16 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest mb-1.5 flex items-center gap-1">Pendidikan Terakhir / Orang Tua <span className="text-rose-600 font-extrabold text-xs">*</span></label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest flex items-center gap-1">
+                    Pendidikan Terakhir / Orang Tua <span className="text-rose-600 font-extrabold text-xs">*</span>
+                  </label>
+                  {renderValBadge(valPendidikan)}
+                </div>
                 <select
                   value={pendidikan}
                   onChange={e => setPendidikan(e.target.value as any)}
-                  className="w-full px-3.5 py-2.5 glass-input rounded-xl text-slate-800 text-sm font-bold focus:outline-none transition-all cursor-pointer"
+                  className={getInputValidationClass(valPendidikan, "font-bold cursor-pointer")}
                 >
                   <option value="Tidak Sekolah">Tidak Sekolah / Belum Sekolah</option>
                   <option value="SD">SD / Sederajat</option>
@@ -1321,11 +1645,16 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest mb-1.5 flex items-center gap-1">Pekerjaan / Orang Tua <span className="text-rose-600 font-extrabold text-xs">*</span></label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest flex items-center gap-1">
+                    Pekerjaan / Orang Tua <span className="text-rose-600 font-extrabold text-xs">*</span>
+                  </label>
+                  {renderValBadge(valPekerjaan)}
+                </div>
                 <select
                   value={pekerjaan}
                   onChange={e => setPekerjaan(e.target.value as any)}
-                  className="w-full px-3.5 py-2.5 glass-input rounded-xl text-slate-800 text-sm font-bold focus:outline-none transition-all cursor-pointer"
+                  className={getInputValidationClass(valPekerjaan, "font-bold cursor-pointer")}
                 >
                   <option value="TIDAK BEKERJA">Tidak Bekerja / Balita</option>
                   <option value="PELAJAR/MAHASISWA">Pelajar / Mahasiswa</option>
@@ -1340,25 +1669,35 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest mb-1.5 flex items-center gap-1">Sekolah / Instansi <span className="text-rose-600 font-extrabold text-xs">*</span></label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest flex items-center gap-1">
+                    Sekolah / Instansi <span className="text-rose-600 font-extrabold text-xs">*</span>
+                  </label>
+                  {renderValBadge(valSekolah, "Valid", "Min 2 Karakter")}
+                </div>
                 <input
                   type="text"
                   required
                   value={sekolah}
                   onChange={e => setSekolah(e.target.value)}
-                  className="w-full px-3.5 py-2.5 glass-input rounded-xl text-slate-800 text-sm focus:outline-none transition-all font-medium"
+                  className={getInputValidationClass(valSekolah, "font-medium")}
                   placeholder="Contoh: SD Negeri 01"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest mb-1.5 flex items-center gap-1">Wilayah Kerja Puskesmas <span className="text-rose-600 font-extrabold text-xs">*</span></label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest flex items-center gap-1">
+                    Wilayah Kerja Puskesmas <span className="text-rose-600 font-extrabold text-xs">*</span>
+                  </label>
+                  {renderValBadge(valWilayah, "Valid", "Min 2 Karakter")}
+                </div>
                 <input
                   type="text"
                   required
                   value={wilayah}
                   onChange={e => setWilayah(e.target.value)}
-                  className="w-full px-3.5 py-2.5 glass-input rounded-xl text-slate-800 text-sm focus:outline-none transition-all font-medium"
+                  className={getInputValidationClass(valWilayah, "font-medium")}
                   placeholder="Contoh: Puskesmas Margahayu"
                 />
               </div>
@@ -1366,51 +1705,71 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
               {/* New Patient Identity Fields */}
               <div className="grid grid-cols-2 gap-3 pt-2 border-t border-indigo-950/5">
                 <div>
-                  <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest mb-1.5 flex items-center gap-1">Berat Badan (Kg) <span className="text-rose-600 font-extrabold text-xs">*</span></label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest flex items-center gap-1">
+                      Berat (Kg) <span className="text-rose-600 font-extrabold text-xs">*</span>
+                    </label>
+                    {renderValBadge(valBeratBadan, "Valid", ">0 Kg")}
+                  </div>
                   <input
                     type="number"
                     min="1"
                     required
                     value={beratBadan}
                     onChange={e => setBeratBadan(e.target.value === '' ? '' : Number(e.target.value))}
-                    className="w-full px-3.5 py-2.5 glass-input rounded-xl text-slate-800 text-sm font-bold focus:outline-none transition-all"
+                    className={getInputValidationClass(valBeratBadan, "font-bold")}
                     placeholder="Contoh: 50"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest mb-1.5 flex items-center gap-1">Tinggi Badan (Cm) <span className="text-rose-600 font-extrabold text-xs">*</span></label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest flex items-center gap-1">
+                      Tinggi (Cm) <span className="text-rose-600 font-extrabold text-xs">*</span>
+                    </label>
+                    {renderValBadge(valTinggiBadan, "Valid", ">0 Cm")}
+                  </div>
                   <input
                     type="number"
                     min="1"
                     required
                     value={tinggiBadan}
                     onChange={e => setTinggiBadan(e.target.value === '' ? '' : Number(e.target.value))}
-                    className="w-full px-3.5 py-2.5 glass-input rounded-xl text-slate-800 text-sm font-bold focus:outline-none transition-all"
+                    className={getInputValidationClass(valTinggiBadan, "font-bold")}
                     placeholder="Contoh: 160"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest mb-1.5 flex items-center gap-1">Nomor HP <span className="text-rose-600 font-extrabold text-xs">*</span></label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest flex items-center gap-1">
+                    Nomor HP <span className="text-rose-600 font-extrabold text-xs">*</span>
+                  </label>
+                  {renderValBadge(valNomorHp, "Valid", "Min 8 Angka")}
+                </div>
                 <input
                   type="tel"
                   required
                   value={nomorHp}
                   onChange={e => setNomorHp(e.target.value)}
-                  className="w-full px-3.5 py-2.5 glass-input rounded-xl text-slate-800 text-sm focus:outline-none transition-all font-mono"
+                  className={getInputValidationClass(valNomorHp, "font-mono")}
                   placeholder="Contoh: 0812XXXXXXXX"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest mb-1.5 flex items-center gap-1">Agama <span className="text-rose-600 font-extrabold text-xs">*</span></label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest flex items-center gap-1">
+                      Agama <span className="text-rose-600 font-extrabold text-xs">*</span>
+                    </label>
+                    {renderValBadge(valAgama, "Valid", "Pilih")}
+                  </div>
                   <select
                     value={agama}
                     required
                     onChange={e => setAgama(e.target.value)}
-                    className="w-full px-3.5 py-2.5 glass-input rounded-xl text-slate-800 text-sm font-bold focus:outline-none transition-all cursor-pointer"
+                    className={getInputValidationClass(valAgama, "font-bold cursor-pointer")}
                   >
                     <option value="">-- Pilih Agama --</option>
                     <option value="Islam">Islam</option>
@@ -1423,62 +1782,87 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest mb-1.5 flex items-center gap-1">Suku <span className="text-rose-600 font-extrabold text-xs">*</span></label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest flex items-center gap-1">
+                      Suku <span className="text-rose-600 font-extrabold text-xs">*</span>
+                    </label>
+                    {renderValBadge(valSuku, "Valid", "Wajib")}
+                  </div>
                   <input
                     type="text"
                     required
                     value={suku}
                     onChange={e => setSuku(e.target.value)}
-                    className="w-full px-3.5 py-2.5 glass-input rounded-xl text-slate-800 text-sm focus:outline-none transition-all font-medium"
-                    placeholder="Contoh: Sunda, Jawa, dsb."
+                    className={getInputValidationClass(valSuku, "font-medium")}
+                    placeholder="Contoh: Sunda"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest mb-1.5 flex items-center gap-1">Kewarganegaraan / Bangsa <span className="text-rose-600 font-extrabold text-xs">*</span></label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest flex items-center gap-1">
+                    Kewarganegaraan / Bangsa <span className="text-rose-600 font-extrabold text-xs">*</span>
+                  </label>
+                  {renderValBadge(valBangsa, "Valid", "Wajib")}
+                </div>
                 <input
                   type="text"
                   required
                   value={bangsa}
                   onChange={e => setBangsa(e.target.value)}
-                  className="w-full px-3.5 py-2.5 glass-input rounded-xl text-slate-800 text-sm focus:outline-none transition-all font-medium"
+                  className={getInputValidationClass(valBangsa, "font-medium")}
                   placeholder="Contoh: Indonesia"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest mb-1.5 flex items-center gap-1">Tempat Lahir <span className="text-rose-600 font-extrabold text-xs">*</span></label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest flex items-center gap-1">
+                      Tempat Lahir <span className="text-rose-600 font-extrabold text-xs">*</span>
+                    </label>
+                    {renderValBadge(valTempatLahir, "Valid", "Wajib")}
+                  </div>
                   <input
                     type="text"
                     required
                     value={tempatLahir}
                     onChange={e => setTempatLahir(e.target.value)}
-                    className="w-full px-3.5 py-2.5 glass-input rounded-xl text-slate-800 text-sm focus:outline-none transition-all font-medium"
+                    className={getInputValidationClass(valTempatLahir, "font-medium")}
                     placeholder="Tempat Lahir"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest mb-1.5 flex items-center gap-1">Tanggal Lahir <span className="text-rose-600 font-extrabold text-xs">*</span></label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest flex items-center gap-1">
+                      Tanggal Lahir <span className="text-rose-600 font-extrabold text-xs">*</span>
+                    </label>
+                    {renderValBadge(valTanggalLahir, "Valid", "Pilih Tgl")}
+                  </div>
                   <input
                     type="date"
                     required
                     value={tanggalLahir}
                     onChange={e => setTanggalLahir(e.target.value)}
-                    className="w-full px-3.5 py-2.5 glass-input rounded-xl text-slate-800 text-sm focus:outline-none transition-all font-medium"
+                    className={getInputValidationClass(valTanggalLahir, "font-medium")}
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest mb-1.5 flex items-center gap-1 text-rose-700">Alergi Pasien (Wajib Diisi / 'Tidak Ada') <span className="text-rose-600 font-extrabold text-xs">*</span></label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[10px] font-bold text-indigo-950 uppercase tracking-widest flex items-center gap-1 text-rose-700">
+                    Alergi Pasien <span className="text-rose-600 font-extrabold text-xs">*</span>
+                  </label>
+                  {renderValBadge(valAlergi, "Valid", "Wajib")}
+                </div>
                 <input
                   type="text"
                   required
                   value={alergi}
                   onChange={e => setAlergi(e.target.value)}
-                  className="w-full px-3.5 py-2.5 glass-input rounded-xl text-slate-800 text-sm focus:outline-none transition-all border border-rose-200/20 focus:border-rose-500/50 font-medium"
+                  className={getInputValidationClass(valAlergi, "font-medium")}
                   placeholder="Contoh: Alergi Obat Penisilin atau 'Tidak Ada'"
                 />
               </div>
@@ -2384,7 +2768,14 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
             <UserPlus className="w-5 h-5" />
           </div>
           <div className="text-left">
-            <h4 className="text-sm font-black text-indigo-950">Siap Menyimpan Responden?</h4>
+            <div className="flex items-center gap-2">
+              <h4 className="text-sm font-black text-indigo-950">Siap Menyimpan Responden?</h4>
+              {lastAutoSaveTime && (
+                <span className="text-[10px] font-extrabold text-emerald-800 bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-2xs">
+                  <Check className="w-3 h-3 text-emerald-600" /> Auto-Saved {lastAutoSaveTime}
+                </span>
+              )}
+            </div>
             <p className="text-xs text-slate-500 font-semibold">Data akan tersinkronisasi ke seluruh surveyor yang aktif secara real-time.</p>
           </div>
         </div>

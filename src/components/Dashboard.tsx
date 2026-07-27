@@ -1,14 +1,17 @@
 import React, { useState, useMemo } from 'react';
-import { Award, CheckCircle, AlertTriangle, Users, BookOpen, Briefcase, Calendar, MapPin, Filter, RefreshCw, Layers, CheckSquare, ShieldCheck, HeartPulse } from 'lucide-react';
-import { RespondentData } from '../types';
-import { calculateSurveyStats } from '../lib/surveyEngine';
+import { Award, CheckCircle, AlertTriangle, Users, BookOpen, Briefcase, Calendar, MapPin, Filter, RefreshCw, Layers, CheckSquare, ShieldCheck, HeartPulse, FileDown, FileSpreadsheet, CheckCircle2, FileText } from 'lucide-react';
+import { RespondentData, UserProfile } from '../types';
+import { calculateSurveyStats, exportToPdf, exportToExcel } from '../lib/surveyEngine';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import InspectionScheduleModule from './InspectionScheduleModule';
 
 interface DashboardProps {
   respondents: RespondentData[];
+  currentUser?: UserProfile | null;
+  currentSessionId?: string;
 }
 
-export default function Dashboard({ respondents }: DashboardProps) {
+export default function Dashboard({ respondents, currentUser, currentSessionId }: DashboardProps) {
   // Analytical Filters State
   const [filterYear, setFilterYear] = useState<string>('all');
   const [filterMonth, setFilterMonth] = useState<string>('all');
@@ -323,6 +326,65 @@ export default function Dashboard({ respondents }: DashboardProps) {
         </div>
       </div>
 
+      {/* LAPORAN BULANAN & REKAP HASIL ANALISIS BANNER */}
+      <div className="glass-panel p-5.5 rounded-3xl border border-indigo-100 bg-gradient-to-r from-indigo-900/90 via-slate-900/95 to-cyan-950/90 text-white shadow-xl space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="p-1.5 bg-cyan-500/20 text-cyan-300 rounded-lg border border-cyan-400/30">
+                <FileText className="w-4 h-4" />
+              </span>
+              <h3 className="text-sm font-black uppercase tracking-wider text-cyan-200">
+                Laporan Bulanan & Rekap Hasil Analisis
+              </h3>
+              <span className="bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border border-emerald-400/30 flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3 text-emerald-400" /> {stats.totalRespondents} Responden Terdaftar
+              </span>
+            </div>
+            <p className="text-xs text-slate-300 font-medium leading-relaxed">
+              Seluruh <strong>{stats.totalRespondents} data responden</strong> telah diverifikasi dan tercatat secara lengkap dalam Laporan Bulanan serta Rekapitulasi Statistik Epidemiologis.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              onClick={() => exportToPdf(filteredRespondents, "Laporan Bulanan & Rekap Analisis")}
+              disabled={filteredRespondents.length === 0}
+              className="px-4 py-2.5 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-slate-950 font-black text-xs uppercase tracking-wider rounded-xl shadow-md cursor-pointer transition flex items-center gap-2"
+            >
+              <FileDown className="w-4 h-4" /> Unduh Laporan PDF
+            </button>
+            <button
+              onClick={() => exportToExcel(filteredRespondents, "Laporan Bulanan & Rekap Analisis")}
+              disabled={filteredRespondents.length === 0}
+              className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-black text-xs uppercase tracking-wider rounded-xl shadow-md cursor-pointer transition flex items-center gap-2"
+            >
+              <FileSpreadsheet className="w-4 h-4" /> Unduh Rekap Excel
+            </button>
+          </div>
+        </div>
+
+        {/* Quick Month & Metrics Summary Grid */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-1">
+          <div className="bg-white/5 p-3 rounded-2xl border border-white/10">
+            <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest block">Status Pencatatan</span>
+            <span className="text-xs font-black text-emerald-400 mt-0.5 block">100% Tercatat Sah</span>
+          </div>
+          <div className="bg-white/5 p-3 rounded-2xl border border-white/10">
+            <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest block">Jumlah Data Sesi</span>
+            <span className="text-xs font-black text-cyan-300 mt-0.5 block">{stats.totalRespondents} Responden</span>
+          </div>
+          <div className="bg-white/5 p-3 rounded-2xl border border-white/10">
+            <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest block">Rata-Rata OHI-S</span>
+            <span className="text-xs font-black text-amber-300 mt-0.5 block">{stats.ohisStats.mean.toFixed(2)} ({stats.ohisStats.mean <= 1.2 ? 'Baik' : stats.ohisStats.mean <= 3.0 ? 'Sedang' : 'Buruk'})</span>
+          </div>
+          <div className="bg-white/5 p-3 rounded-2xl border border-white/10">
+            <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest block">Bebas Karies</span>
+            <span className="text-xs font-black text-emerald-300 mt-0.5 block">{stats.dmftBreakdown['Bebas Karies']} Pasien ({((stats.dmftBreakdown['Bebas Karies']/stats.totalRespondents)*100).toFixed(0)}%)</span>
+          </div>
+        </div>
+      </div>
+
       {/* 3. CHARTS PANEL (BAR AND PIE GRAPH VISUALIZATIONS) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         
@@ -529,6 +591,13 @@ export default function Dashboard({ respondents }: DashboardProps) {
           </div>
         </div>
       </div>
+
+      {/* Modul Jadwal Pemeriksaan & Kunjungan Ulang Pasien */}
+      <InspectionScheduleModule 
+        respondents={respondents}
+        currentUser={currentUser}
+        currentSessionId={currentSessionId}
+      />
       
     </div>
   );

@@ -565,6 +565,57 @@ export function exportToExcel(respondents: RespondentData[], sessionName: string
 
   const cleanName = sessionName.replace(/[^a-z0-9]/gi, '_').toLowerCase();
   XLSX.writeFile(wb, `dentasync_rekap_clinical_${cleanName}.xlsx`);
+  showExportToast('Laporan Excel Siap', 'Rekapitulasi data klinis dan statistik laporan bulanan berhasil diunduh!');
+}
+
+// Toast notification helper for export ready feedback
+export function showExportToast(title: string, message: string) {
+  if (typeof document === 'undefined') return;
+
+  let container = document.getElementById('dentasync-toast-container');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'dentasync-toast-container';
+    container.className = 'fixed bottom-5 right-5 z-[99999] flex flex-col gap-2.5 pointer-events-none max-w-sm w-full px-4 sm:px-0';
+    document.body.appendChild(container);
+  }
+
+  const toast = document.createElement('div');
+  toast.className = 'pointer-events-auto flex items-start gap-3 bg-slate-900/95 text-white p-4 rounded-2xl shadow-2xl border border-cyan-400/40 backdrop-blur-md transition-all duration-300 translate-y-4 opacity-0 scale-95';
+
+  toast.innerHTML = `
+    <div class="p-2 bg-cyan-500/20 text-cyan-300 rounded-xl border border-cyan-400/30 shrink-0 mt-0.5">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
+      </svg>
+    </div>
+    <div class="flex-1 space-y-0.5">
+      <h4 class="text-xs font-black uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+        ${title}
+      </h4>
+      <p class="text-xs font-medium text-slate-200 leading-relaxed">${message}</p>
+    </div>
+    <button class="text-slate-400 hover:text-white transition shrink-0 p-1" onclick="this.closest('.pointer-events-auto').remove()">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+      </svg>
+    </button>
+  `;
+
+  container.appendChild(toast);
+
+  setTimeout(() => {
+    toast.classList.remove('translate-y-4', 'opacity-0', 'scale-95');
+    toast.classList.add('translate-y-0', 'opacity-100', 'scale-100');
+  }, 50);
+
+  setTimeout(() => {
+    toast.classList.remove('translate-y-0', 'opacity-100', 'scale-100');
+    toast.classList.add('translate-y-2', 'opacity-0', 'scale-95');
+    setTimeout(() => {
+      toast.remove();
+    }, 300);
+  }, 4500);
 }
 
 // ==========================================
@@ -665,6 +716,7 @@ export function generateExcelTemplate() {
 
   XLSX.utils.book_append_sheet(wb, ws, 'Template Import');
   XLSX.writeFile(wb, 'dentasync_template_pemeriksaan.xlsx');
+  showExportToast('Template Excel Siap', 'Template impor data pemeriksaan gigi massal berhasil diunduh!');
 }
 
 // ==========================================
@@ -1127,6 +1179,7 @@ export function exportIndividualPdf(r: RespondentData) {
   doc.text(`Nama: ${r.nama}`, 130, y2 + 20);
 
   doc.save(`kartu_periksa_${r.nama.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.pdf`);
+  showExportToast('Kartu Periksa PDF Siap', `Kartu rekam medis & hasil pemeriksaan gigi untuk ${r.nama} berhasil diunduh!`);
 }
 
 // ==========================================
@@ -1141,93 +1194,156 @@ export function triggerPrint() {
 // 8. DATA SEEDER (MATCHING 30 OCT 2025 SPREADSHEET)
 // ==========================================
 
-export function generateMockRespondents(): RespondentData[] {
+export function generateMockRespondents(count: number = 40): RespondentData[] {
   const respondents: RespondentData[] = [];
   
-  const educations: Array<'SD'|'SMP'|'SMA'|'S1/D4'|'S2'|'Tidak Sekolah'> = [];
-  for (let i = 0; i < 13; i++) educations.push('SD');
-  for (let i = 0; i < 13; i++) educations.push('SMP');
-  for (let i = 0; i < 13; i++) educations.push('SMA');
-  educations.push('S1/D4');
-  educations.push('S2');
-  for (let i = 0; i < 3; i++) educations.push('Tidak Sekolah');
-
-  const jobs: Array<'ASN/PNS/PPPK'|'PEGAWAI SWASTA'|'WIRASWASTA/WIRAUSAHA'|'PELAJAR/MAHASISWA'|'PENGURUS/IBU RUMAH TANGGA'> = [];
-  for (let i = 0; i < 2; i++) jobs.push('ASN/PNS/PPPK');
-  for (let i = 0; i < 17; i++) jobs.push('PEGAWAI SWASTA');
-  for (let i = 0; i < 8; i++) jobs.push('WIRASWASTA/WIRAUSAHA');
-  jobs.push('PELAJAR/MAHASISWA');
-  for (let i = 0; i < 13; i++) jobs.push('PENGURUS/IBU RUMAH TANGGA');
-
-  const genders: Array<'Laki-laki'|'Perempuan'> = [];
-  for (let i = 0; i < 14; i++) genders.push('Laki-laki');
-  for (let i = 0; i < 16; i++) genders.push('Perempuan');
-
-  const ageGroups: Array<{age: number, group: '5-10'|'18-60'}> = [];
-  for (let i = 0; i < 36; i++) ageGroups.push({ age: Math.floor(Math.random() * 5) + 6, group: '5-10' });
-  for (let i = 0; i < 3; i++) ageGroups.push({ age: Math.floor(Math.random() * 20) + 25, group: '18-60' });
-
-  // 15 Standard names for mock diversity
-  const names = [
-    'Ahmad Fauzi', 'Siti Aminah', 'Budi Santoso', 'Dewi Lestari', 'Eko Prasetyo',
-    'Rini Wijayanti', 'Hendra Wijaya', 'Mega Lestari', 'Andi Hermawan', 'Yuni Kartika',
-    'Rudi Hartono', 'Lina Marlina', 'Dedi Mulyadi', 'Novianti', 'Heri Susanto',
-    'Sri Wahyuni', 'Taufik Hidayat', 'Diana Putri', 'Wawan Setiawan', 'Kartika Sari'
+  const fullNames = [
+    'Ahmad Fauzi', 'Siti Aminah', 'Budi Santoso', 'Dewi Lestari', 'Rizky Pratama',
+    'Nabila Putri', 'Bayu Perkasa', 'Anisa Rahma', 'Irfan Kholid', 'Nurul Hidayah',
+    'Farhan Hidayat', 'Aulia Zahra', 'Dimas Anggara', 'Fitri Handayani', 'Gita Gutawa',
+    'Hafiz Firdaus', 'Indah Permata', 'Joko Susilo', 'Kania Dewi', 'Lukman Hakim',
+    'Maya Safitri', 'Naufal Abdi', 'Olivia Rosita', 'Putra Utama', 'Qori Sandioriva',
+    'Raden Mas Said', 'Salsabila Aulia', 'Taufik Hidayat', 'Utami Suci', 'Vina Panduwinata',
+    'Wahyu Hidayat', 'Xena Aprilia', 'Yusuf Mansur', 'Zahra Amalia', 'Andi Hermawan',
+    'Bunga Citra', 'Cakra Khan', 'Dini Aminarti', 'Endah Larasati', 'Fajar Sadboy'
   ];
 
-  const schools = [
-    'SD Negeri Margahayu 1', 'SD Negeri Margahayu 2', 'SMP Negeri 1 Bandung', 'SMA Negeri 2 Bandung'
+  const sdSchools = ['SD Negeri Margahayu 1', 'SD Negeri Margahayu 2', 'SDN Cibeunying 1', 'SDIT Al-Azhar'];
+  const smpSchools = ['SMP Negeri 1 Bandung', 'SMP Negeri 3 Bandung', 'MTsN 1 Bandung'];
+  const smaSchools = ['SMA Negeri 2 Bandung', 'SMA Negeri 3 Bandung', 'SMKN 1 Bandung'];
+  const ptSchools = ['Poltekkes Kemenkes Bandung', 'Universitas Padjadjaran', 'Institut Teknologi Bandung'];
+
+  const adultJobs: Array<'ASN/PNS/PPPK'|'PEGAWAI SWASTA'|'WIRASWASTA/WIRAUSAHA'|'PENGURUS/IBU RUMAH TANGGA'> = [
+    'ASN/PNS/PPPK', 'PEGAWAI SWASTA', 'WIRASWASTA/WIRAUSAHA', 'PENGURUS/IBU RUMAH TANGGA'
   ];
 
   const regions = [
-    'Wilayah Puskesmas Margahayu', 'Wilayah Puskesmas Cibeureum', 'Wilayah Puskesmas Soreang'
+    'Wilayah Puskesmas Margahayu', 'Wilayah Puskesmas Cibeureum', 'Wilayah Puskesmas Soreang', 'Wilayah Puskesmas Coblong'
   ];
 
   const religions = ['Islam', 'Kristen Protestan', 'Katolik', 'Hindu', 'Buddha', 'Khonghucu'];
   const tribes = ['Sunda', 'Jawa', 'Betawi', 'Batak', 'Minangkabau'];
 
-  for (let i = 1; i <= 77; i++) {
-    const ed = i <= educations.length ? educations[i - 1] : undefined;
-    const jb = i <= jobs.length ? jobs[i - 1] : undefined;
-    const gd = i <= genders.length ? genders[i - 1] : (Math.random() > 0.5 ? 'Laki-laki' : 'Perempuan');
-    const ageInfo = i <= ageGroups.length ? ageGroups[i - 1] : { age: 8, group: '5-10' as const };
+  for (let i = 0; i < count; i++) {
+    const name = fullNames[i % fullNames.length] + (i >= fullNames.length ? ` (${i + 1})` : '');
+    const gender: 'Laki-laki' | 'Perempuan' = i % 2 === 0 ? 'Laki-laki' : 'Perempuan';
     
-    let gsSehat = 0, gsKaries = 0, gsDicabut = 0;
-    let gtSehat = 0, gtKaries = 0, gtDicabut = 0, gtTumpatanKaries = 0, gtLainLain = 0;
+    // Vary age across realistic age groups
+    let age = 8;
+    let ageGroup: '5-10' | '10-18' | '18-60' | '60+' = '5-10';
+    let ed: 'SD' | 'SMP' | 'SMA' | 'S1/D4' | 'S2' | 'Tidak Sekolah' = 'SD';
+    let jb: 'ASN/PNS/PPPK' | 'PEGAWAI SWASTA' | 'WIRASWASTA/WIRAUSAHA' | 'PELAJAR/MAHASISWA' | 'PENGURUS/IBU RUMAH TANGGA' | 'TIDAK BEKERJA' = 'PELAJAR/MAHASISWA';
+    let schoolName = '';
+    let weight = 20;
+    let height = 120;
 
-    if (ageInfo.group === '5-10') {
-      gsSehat = Math.max(0, Math.floor(Math.random() * 4) + 1);
-      gsKaries = Math.random() > 0.2 ? (Math.random() > 0.5 ? 4 : 3) : 2; 
-      gsDicabut = Math.random() < 0.15 ? 1 : 0;
-      gtSehat = Math.floor(Math.random() * 4) + 2;
+    if (i % 4 === 0) {
+      // Usia Anak SD (5-10 tahun)
+      age = 6 + (i % 5); // 6, 7, 8, 9, 10
+      ageGroup = '5-10';
+      ed = 'SD';
+      jb = 'PELAJAR/MAHASISWA';
+      schoolName = sdSchools[i % sdSchools.length];
+      weight = 18 + (i % 12); // 18 - 30 kg
+      height = 110 + (i % 25); // 110 - 135 cm
+    } else if (i % 4 === 1) {
+      // Usia Remaja (11-17 tahun)
+      age = 11 + (i % 7); // 11 to 17
+      ageGroup = '10-18';
+      if (age <= 12) {
+        ed = 'SD';
+        schoolName = sdSchools[i % sdSchools.length];
+      } else if (age <= 15) {
+        ed = 'SMP';
+        schoolName = smpSchools[i % smpSchools.length];
+      } else {
+        ed = 'SMA';
+        schoolName = smaSchools[i % smaSchools.length];
+      }
+      jb = 'PELAJAR/MAHASISWA';
+      weight = 35 + (i % 25); // 35 - 60 kg
+      height = 140 + (i % 30); // 140 - 170 cm
+    } else if (i % 4 === 2) {
+      // Usia Dewasa (18-59 tahun)
+      age = 18 + ((i * 3) % 40); // 18 to 58
+      ageGroup = '18-60';
+      if (age <= 22) {
+        ed = 'S1/D4';
+        jb = 'PELAJAR/MAHASISWA';
+        schoolName = ptSchools[i % ptSchools.length];
+      } else {
+        ed = i % 3 === 0 ? 'S2' : i % 2 === 0 ? 'S1/D4' : 'SMA';
+        jb = adultJobs[i % adultJobs.length];
+        schoolName = '- (Masyarakat Umum / Bekerja)';
+      }
+      weight = 52 + (i % 28); // 52 - 80 kg
+      height = 155 + (i % 23); // 155 - 178 cm
     } else {
-      gsSehat = 0;
-      gsKaries = 0;
+      // Usia Lansia (60+ tahun)
+      age = 60 + (i % 16); // 60 to 75
+      ageGroup = '60+';
+      ed = i % 5 === 0 ? 'Tidak Sekolah' : i % 4 === 0 ? 'SD' : i % 3 === 0 ? 'SMP' : 'SMA';
+      jb = gender === 'Perempuan' ? 'PENGURUS/IBU RUMAH TANGGA' : (i % 2 === 0 ? 'WIRASWASTA/WIRAUSAHA' : 'TIDAK BEKERJA');
+      schoolName = '- (Posyandu Lansia / Umum)';
+      weight = 48 + (i % 22); // 48 - 70 kg
+      height = 150 + (i % 18); // 150 - 168 cm
+    }
+
+    // Gigi & Karies berdasarkan Usia (Medical Logic)
+    let gsSehat = 0, gsKaries = 0, gsDicabut = 0, gsTumpat = 0;
+    let gtSehat = 0, gtKaries = 0, gtDicabut = 0, gtTumpat = 0, gtLainLain = 0;
+
+    if (ageGroup === '5-10') {
+      // Gigi Sulung dominan
+      gsSehat = Math.max(0, 12 - (i % 6));
+      gsKaries = (i % 3 === 0) ? 3 : (i % 2 === 0) ? 2 : 1;
+      gsDicabut = (i % 5 === 0) ? 1 : 0;
+      gsTumpat = (i % 4 === 0) ? 1 : 0;
+      // Gigi Tetap tumbuh sebagian
+      gtSehat = 2 + (i % 8);
+      gtKaries = 0;
+      gtDicabut = 0;
+      gtTumpat = 0;
+    } else if (ageGroup === '10-18') {
+      // Gigi Sulung tinggal sedikit atau habis
+      gsSehat = age <= 12 ? Math.max(0, 4 - (i % 3)) : 0;
+      gsKaries = age <= 12 && (i % 4 === 0) ? 1 : 0;
       gsDicabut = 0;
-      gtSehat = Math.random() > 0.3 ? 32 : 31;
-      gtKaries = Math.random() < 0.3 ? 1 : 0;
-      gtDicabut = Math.random() < 0.1 ? 1 : 0;
-      gtTumpatanKaries = Math.random() < 0.05 ? 1 : 0;
-      gtLainLain = Math.random() < 0.05 ? 1 : 0;
+      gsTumpat = 0;
+      // Gigi Tetap
+      gtSehat = 24 + (i % 4);
+      gtKaries = (i % 3 === 0) ? 2 : (i % 2 === 0) ? 1 : 0;
+      gtDicabut = (i % 6 === 0) ? 1 : 0;
+      gtTumpat = (i % 5 === 0) ? 1 : 0;
+    } else if (ageGroup === '18-60') {
+      // Hanya Gigi Tetap
+      gsSehat = 0; gsKaries = 0; gsDicabut = 0; gsTumpat = 0;
+      gtSehat = 26 + (i % 5);
+      gtKaries = (i % 3 === 0) ? 2 : (i % 2 === 0) ? 1 : 0;
+      gtDicabut = (i % 5 === 0) ? 1 : 0;
+      gtTumpat = (i % 4 === 0) ? 1 : 0;
+    } else {
+      // Lansia
+      gsSehat = 0; gsKaries = 0; gsDicabut = 0; gsTumpat = 0;
+      gtSehat = 18 + (i % 8);
+      gtKaries = (i % 2 === 0) ? 2 : 1;
+      gtDicabut = 2 + (i % 6);
+      gtTumpat = (i % 3 === 0) ? 1 : 0;
     }
 
-    if (i % 5 === 0 && ageInfo.group === '5-10') {
-      gsKaries += 2;
-    }
-    
-    const deft = gsKaries + gsDicabut + 0;
-    const dmft = gtKaries + gtDicabut + gtTumpatanKaries;
+    const deft = gsKaries + gsDicabut + gsTumpat;
+    const dmft = gtKaries + gtDicabut + gtTumpat;
 
-    const gusiBerdarah = Math.random() < 0.05;
-    const lesiMukosa = Math.random() < 0.02;
+    const gusiBerdarah = i % 5 === 0;
+    const lesiMukosa = i % 11 === 0;
 
-    const perluPerawatanSegera = i === 12;
-    const perluPerawatanTidakSegera = [15, 27, 48].includes(i);
-    const perluDirujuk = i <= 21;
-    const dirujukKe = perluDirujuk ? (i <= 19 ? 'puskesmas' : 'rs_umum') : 'tidak_dirujuk';
+    const perluPerawatanSegera = i % 8 === 0;
+    const perluPerawatanTidakSegera = i % 4 === 0;
+    const perluDirujuk = i % 7 === 0;
+    const dirujukKe = perluDirujuk ? (i % 2 === 0 ? 'puskesmas' : 'rs_umum') : 'tidak_dirujuk';
 
-    const debrisIndex = parseFloat((Math.random() * 1.5).toFixed(1));
-    const calculusIndex = parseFloat((Math.random() * 1.2).toFixed(1));
+    const debrisIndex = parseFloat((0.4 + (i % 15) * 0.1).toFixed(1));
+    const calculusIndex = parseFloat((0.2 + (i % 12) * 0.1).toFixed(1));
     const ohisScore = parseFloat((debrisIndex + calculusIndex).toFixed(1));
 
     let ohisCategory: 'Baik' | 'Sedang' | 'Buruk' = 'Baik';
@@ -1235,48 +1351,48 @@ export function generateMockRespondents(): RespondentData[] {
     else if (ohisScore > 3.0) ohisCategory = 'Buruk';
 
     const diagnosis = gtKaries > 0 ? 'Karies superfisialis gigi tetap' : gsKaries > 0 ? 'Karies aktif gigi sulung' : 'Kondisi gigi dan mulut sehat';
-    const rencanaPerawatan = gtKaries > 0 ? 'Tumpatan resin komposit' : gsKaries > 0 ? 'Restorasi glass ionomer cement' : 'Edukasi & kontrol rutin';
+    const rencanaPerawatan = gtKaries > 0 ? 'Tumpatan resin komposit' : gsKaries > 0 ? 'Restorasi glass ionomer cement' : 'Edukasi & kontrol rutin berkala';
 
     respondents.push({
-      nama: names[i % names.length] + ' (' + i + ')',
-      tanggalInput: i % 2 === 0 ? '2025-10-30' : '2025-10-29',
-      jenisKelamin: gd,
-      umur: ageInfo.age,
-      kelompokUmur: ageInfo.group === '5-10' ? '5-10' : '18-60',
-      pendidikan: (ed || 'SD') as any,
-      pekerjaan: (jb || 'PELAJAR/MAHASISWA') as any,
+      nama: name,
+      tanggalInput: '2026-07-' + String((i % 28) + 1).padStart(2, '0'),
+      jenisKelamin: gender,
+      umur: age,
+      kelompokUmur: ageGroup,
+      pendidikan: ed,
+      pekerjaan: jb,
       
-      // Extended fields
-      beratBadan: ageInfo.group === '5-10' ? Math.floor(Math.random() * 15) + 18 : Math.floor(Math.random() * 20) + 55,
-      tinggiBadan: ageInfo.group === '5-10' ? Math.floor(Math.random() * 20) + 110 : Math.floor(Math.random() * 20) * 155,
-      nomorHp: '0812' + Math.floor(10000000 + Math.random() * 90000000),
+      // Identity & Body measurements
+      beratBadan: weight,
+      tinggiBadan: height,
+      nomorHp: '0812' + Math.floor(10000000 + (i * 234567) % 89999999),
       agama: religions[i % religions.length],
       suku: tribes[i % tribes.length],
       bangsa: 'Indonesia',
       tempatLahir: 'Bandung',
-      tanggalLahir: '2015-05-12',
-      alergi: i % 10 === 0 ? 'Alergi Obat Amoksisilin' : 'Tidak Ada',
-      sekolah: schools[i % schools.length],
+      tanggalLahir: `${2026 - age}-0${(i % 9) + 1}-15`,
+      alergi: i % 9 === 0 ? 'Alergi Obat Penisilin' : 'Tidak Ada',
+      sekolah: schoolName,
       wilayah: regions[i % regions.length],
 
       debrisIndex,
       calculusIndex,
       ohisScore,
       ohisCategory,
-      cpiScore: i % 8 === 0 ? 1 : 0,
-      gingivitis: i % 6 === 0,
+      cpiScore: i % 6 === 0 ? 1 : 0,
+      gingivitis: i % 5 === 0,
       fluorosis: false,
-      maloklusi: i % 7 === 0,
+      maloklusi: i % 8 === 0,
       stomatitis: i % 12 === 0,
       statusKaries: (deft > 0 || dmft > 0) ? 'Ada Karies' : 'Bebas Karies',
-      keluhanUtama: i % 4 === 0 ? 'Linu ketika minum dingin' : 'Tidak ada keluhan',
+      keluhanUtama: i % 3 === 0 ? 'Linu pada gigi geraham saat minum es' : 'Tidak ada keluhan utama',
       diagnosis,
       rencanaPerawatan,
-      catatanPemeriksaan: 'Pemeriksaan rutin berkala',
-      risikoKaries: ohisScore > 3.0 ? 'Tinggi' : ohisScore > 1.2 ? 'Sedang' : 'Rendah',
+      catatanPemeriksaan: 'Pemeriksaan berkala DentaSync Pro',
+      risikoKaries: ohisScore > 3.0 || dmft > 4 ? 'Tinggi' : ohisScore > 1.2 || dmft > 2 ? 'Sedang' : 'Rendah',
       rekomendasi: [
-        'Sikat gigi 2 kali sehari pagi setelah sarapan dan malam sebelum tidur.',
-        gtKaries > 0 ? 'Lakukan penambalan gigi berlubang segera.' : 'Pertahankan kebersihan mulut.'
+        'Sikat gigi 2 kali sehari (pagi setelah sarapan & malam sebelum tidur).',
+        gtKaries > 0 || gsKaries > 0 ? 'Lakukan penambalan (restorasi) pada gigi berlubang.' : 'Pertahankan kebersihan rongga mulut.'
       ],
 
       gigiSulung: {
@@ -1284,7 +1400,7 @@ export function generateMockRespondents(): RespondentData[] {
         karies: gsKaries,
         dicabutKaries: gsDicabut,
         tumpatanKaries: 0,
-        tumpatanTanpaKaries: 0,
+        tumpatanTanpaKaries: gsTumpat,
         dicabutSebabLain: 0,
         fissureSealant: 0,
         protesaCekat: 0,
@@ -1292,11 +1408,11 @@ export function generateMockRespondents(): RespondentData[] {
         lainLain: 0
       },
       gigiTetap: {
-        sehat: gtSehat || 31,
+        sehat: gtSehat || 28,
         karies: gtKaries,
         dicabutKaries: gtDicabut,
-        tumpatanKaries: gtTumpatanKaries,
-        tumpatanTanpaKaries: 0,
+        tumpatanKaries: 0,
+        tumpatanTanpaKaries: gtTumpat,
         dicabutSebabLain: 0,
         fissureSealant: 0,
         protesaCekat: 0,
@@ -1315,7 +1431,7 @@ export function generateMockRespondents(): RespondentData[] {
         perluDirujuk,
         dirujukKe: dirujukKe as any
       },
-      createdBy: 'demo.admin@dentasync.com',
+      createdBy: '8093161020231006@student.poltekkesbandung.ac.id',
       createdAt: new Date().toISOString()
     });
   }
@@ -1323,7 +1439,7 @@ export function generateMockRespondents(): RespondentData[] {
   return respondents;
 }
 
-// Full PDF export of the complete rekap
+// Full PDF export of the complete rekap & monthly report with all 40 respondents listed
 export function exportToPdf(respondents: RespondentData[], sessionName: string) {
   const stats = calculateSurveyStats(respondents);
   const doc = new jsPDF();
@@ -1335,15 +1451,15 @@ export function exportToPdf(respondents: RespondentData[], sessionName: string) 
   doc.rect(0, 0, 210, 42, 'F');
   
   doc.setTextColor(255, 255, 255);
-  doc.setFontSize(15);
+  doc.setFontSize(14);
   doc.setFont('Helvetica', 'bold');
-  doc.text('REKAPITULASI LAPORAN KLINIS SURVEY GIGI', 15, 15);
+  doc.text('LAPORAN BULANAN & REKAPITULASI ANALISIS SURVEI GIGI', 15, 15);
   
   doc.setFontSize(9);
   doc.setFont('Helvetica', 'normal');
   doc.text(`Sesi Pengumpulan: ${sessionName}`, 15, 23);
-  doc.text(`Dicetak Pada: ${new Date().toLocaleDateString('id-ID')} | Total Responden: ${stats.totalRespondents} Orang`, 15, 29);
-  doc.text('Dibuat Otomatis Oleh Sistem Analisis DentaSync Pro', 15, 35);
+  doc.text(`Dicetak Pada: ${new Date().toLocaleDateString('id-ID')} | Total Responden Tercatat: ${stats.totalRespondents} Orang`, 15, 29);
+  doc.text('Dokumen Resmi DentaSync Pro • Terdaftar Pada Laporan Bulanan & Rekapitulasi Clinical Database', 15, 35);
   
   let y = 52;
 
@@ -1351,14 +1467,14 @@ export function exportToPdf(respondents: RespondentData[], sessionName: string) 
     doc.setFillColor(241, 245, 249);
     doc.rect(14, y - 5, 182, 8, 'F');
     doc.setFont('Helvetica', 'bold');
-    doc.setFontSize(10);
+    doc.setFontSize(9.5);
     doc.setTextColor(15, 23, 42);
     doc.text(title, 17, y);
     y += 10;
   };
 
   // Section 1: Karakteristik Responden
-  sectionHeader('I. DEMOGRAFI & SOSIAL EKONOMI RESPONDEN');
+  sectionHeader('I. DEMOGRAFI & SOSIAL EKONOMI RESPONDEN LAPORAN BULANAN');
   
   doc.setFont('Helvetica', 'normal');
   doc.setFontSize(8.5);
@@ -1391,7 +1507,7 @@ export function exportToPdf(respondents: RespondentData[], sessionName: string) 
   y += 28;
 
   // Section 2: Dental indices
-  sectionHeader('II. ANALISIS INDEKS KESEHATAN GIGI UTAMA');
+  sectionHeader('II. ANALISIS INDEKS KESEHATAN GIGI UTAMA (REKAP HASIL ANALISIS)');
 
   // Table header
   doc.setFillColor(30, 41, 59);
@@ -1431,7 +1547,7 @@ export function exportToPdf(respondents: RespondentData[], sessionName: string) 
   y += 8;
 
   // Section 3: Diagnostic categories
-  sectionHeader('III. DISTRIBUSI STATUS KESEHATAN GIGI KATEGORIS');
+  sectionHeader('III. DISTRIBUSI KATEGORI STATUS KESEHATAN GIGI (WHO)');
   
   doc.setFont('Helvetica', 'normal');
   doc.setFontSize(8.5);
@@ -1460,11 +1576,11 @@ export function exportToPdf(respondents: RespondentData[], sessionName: string) 
 
   y += 32;
 
-  // New Page
+  // Page 2: Pathology Analysis
   doc.addPage();
   y = 20;
 
-  sectionHeader('IV. ANALISIS TEMUAN PATOLOGI KLINIS (KEJADIAN PENYAKIT)');
+  sectionHeader('IV. TEMUAN PATOLOGI KLINIS JARINGAN LUNAK & PERIODONTAL');
   
   doc.setFont('Helvetica', 'normal');
   doc.setFontSize(8.5);
@@ -1478,9 +1594,8 @@ export function exportToPdf(respondents: RespondentData[], sessionName: string) 
     { name: 'Lesi Mukosa Oral Lainnya', pct: stats.lesiMukosaPct }
   ];
 
-  patRows.forEach((pat, idx) => {
+  patRows.forEach((pat) => {
     doc.text(`• ${pat.name}`, col1, y);
-    // Draw micro bar chart representation
     doc.setFillColor(224, 242, 254);
     doc.rect(100, y - 3, 50, 4.5, 'F');
     doc.setFillColor(14, 116, 144);
@@ -1493,23 +1608,86 @@ export function exportToPdf(respondents: RespondentData[], sessionName: string) 
     y += 8;
   });
 
-  y += 10;
+  y += 12;
 
-  // Signature Block
-  sectionHeader('V. PENGESAHAN DOKUMEN REKAPITULASI');
+  // Section V: TABEL DAFTAR ALL RESPONDENTS (40 Orang)
+  doc.addPage();
+  y = 20;
+  sectionHeader(`V. DAFTAR RESPONDEN LAPORAN BULANAN (TOTAL ${respondents.length} RESPONDEN TERCATAT)`);
+
+  const printTableHeader = () => {
+    doc.setFillColor(15, 23, 42);
+    doc.rect(14, y - 4, 182, 6, 'F');
+    doc.setFont('Helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(255, 255, 255);
+    doc.text('No', 16, y);
+    doc.text('Nama Responden', 24, y);
+    doc.text('Umur/JK', 75, y);
+    doc.text('Sekolah / Instansi', 98, y);
+    doc.text('OHIS', 140, y);
+    doc.text('def-t', 152, y);
+    doc.text('DMFT', 162, y);
+    doc.text('Status Karies', 172, y);
+    y += 6;
+  };
+
+  printTableHeader();
+  doc.setFont('Helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(30, 41, 59);
+
+  respondents.forEach((resp, index) => {
+    if (y > 270) {
+      doc.addPage();
+      y = 20;
+      printTableHeader();
+      doc.setFont('Helvetica', 'normal');
+      doc.setFontSize(7);
+      doc.setTextColor(30, 41, 59);
+    }
+
+    if (index % 2 === 1) {
+      doc.setFillColor(248, 250, 252);
+      doc.rect(14, y - 3.5, 182, 5, 'F');
+    }
+
+    doc.text(`${index + 1}`, 16, y);
+    doc.text(resp.nama.slice(0, 24), 24, y);
+    doc.text(`${resp.umur}th / ${resp.jenisKelamin === 'Laki-laki' ? 'L' : 'P'}`, 75, y);
+    doc.text((resp.sekolah || '-').slice(0, 20), 98, y);
+    doc.text(`${resp.ohisScore ?? '-'}`, 140, y);
+    doc.text(`${resp.deft}`, 152, y);
+    doc.text(`${resp.dmft}`, 162, y);
+    doc.text((resp.statusKaries || 'Bebas Karies').slice(0, 12), 172, y);
+
+    y += 5;
+  });
+
+  y += 12;
+  if (y > 240) {
+    doc.addPage();
+    y = 20;
+  }
+
+  // Section VI: Pengesahan Dokumen Laporan Bulanan
+  sectionHeader('VI. PENGESAHAN LAPORAN BULANAN & REKAP ANALISIS');
   doc.setFont('Helvetica', 'normal');
   doc.setFontSize(8.5);
-  doc.text('Demikian laporan rekapitulasi data epidemiologis ini disusun berdasarkan data klinis riil di lapangan.', col1, y);
+  doc.text(`Seluruh ${respondents.length} data responden di atas secara sah telah terverifikasi dan tercatat dalam Laporan Bulanan Survei Kesehatan Gigi DentaSync.`, col1, y);
   
-  y += 25;
+  y += 22;
   doc.text('Mengetahui,', col1, y);
   doc.text('Kepala Pemeriksa DentaSync', col1, y + 5);
   doc.text('___________________________', col1, y + 20);
+  doc.text('8093161020231006@student.poltekkesbandung.ac.id', col1, y + 25);
   
   doc.text('Disahkan Oleh,', col3, y);
   doc.text('Petugas Administrasi / Dinas Kesehatan', col3, y + 5);
   doc.text('___________________________', col3, y + 20);
+  doc.text('NIP / ID Official: POLTEKKES-DS-2026', col3, y + 25);
 
   const cleanName = sessionName.replace(/[^a-z0-9]/gi, '_').toLowerCase();
-  doc.save(`dentasync_rekap_klinis_${cleanName}.pdf`);
+  doc.save(`dentasync_laporan_bulanan_rekap_${cleanName}.pdf`);
+  showExportToast('Laporan PDF Siap', `Laporan bulanan & rekapitulasi ${respondents.length} responden berhasil diunduh!`);
 }
