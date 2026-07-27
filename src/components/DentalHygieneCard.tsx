@@ -142,6 +142,31 @@ export default function DentalHygieneCard({
     return getOrInitSextants(activeRespondent);
   }, [activeRespondent]);
 
+  // Identify sextants with highest plaque / debris burden for clinician focus
+  const highestSextantKeys = useMemo(() => {
+    if (!activeSextants) return new Set<string>();
+    const keys: ('s1' | 's2' | 's3' | 's4' | 's5' | 's6')[] = ['s1', 's2', 's3', 's4', 's5', 's6'];
+    
+    let maxVal = 0;
+    const scores = keys.map(k => {
+      const s = activeSextants[k];
+      const d = s?.debrisScore ?? 0;
+      const c = s?.calculusScore ?? 0;
+      const p = ('plaquePercent' in s && typeof (s as any).plaquePercent === 'number') ? (s as any).plaquePercent : 0;
+      const score = (d * 3) + (c * 2) + (p / 20);
+      if (score > maxVal) maxVal = score;
+      return { k, score };
+    });
+
+    const set = new Set<string>();
+    if (maxVal > 0) {
+      scores.forEach(item => {
+        if (item.score === maxVal) set.add(item.k);
+      });
+    }
+    return set;
+  }, [activeSextants]);
+
   // Derived OHI-S Values
   const debrisIndex = activeRespondent?.debrisIndex ?? 0;
   const calculusIndex = activeRespondent?.calculusIndex ?? 0;
@@ -630,93 +655,95 @@ Rencana Perawatan: ${activeRespondent.rencanaPerawatan || 'Evaluasi berkala'}
                     )}
                   </div>
 
-                  {/* Upper Arch (Rahang Atas: S1, S2, S3) */}
-                  <div className="space-y-1.5">
-                    <p className="text-[10px] font-black uppercase text-slate-500 tracking-wider">
-                      RAHANG ATAS (Upper Arch)
-                    </p>
-                    <div className="grid grid-cols-3 gap-3">
-                      {/* Sextan 1 */}
-                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                        <div className="flex items-center justify-between text-[10px] font-extrabold text-slate-700">
-                          <span>S1: Gigi 16</span>
-                          <span className="text-slate-400">Bukal</span>
-                        </div>
-                        <div className="flex flex-col gap-1">
-                          {renderScoreBadge('Debris', activeSextants.s1.debrisScore)}
-                          {renderScoreBadge('Kalkulus', activeSextants.s1.calculusScore)}
-                        </div>
-                      </div>
-
-                      {/* Sextan 2 */}
-                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                        <div className="flex items-center justify-between text-[10px] font-extrabold text-slate-700">
-                          <span>S2: Gigi 11</span>
-                          <span className="text-slate-400">Labial</span>
-                        </div>
-                        <div className="flex flex-col gap-1">
-                          {renderScoreBadge('Debris', activeSextants.s2.debrisScore)}
-                          {renderScoreBadge('Kalkulus', activeSextants.s2.calculusScore)}
-                        </div>
-                      </div>
-
-                      {/* Sextan 3 */}
-                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                        <div className="flex items-center justify-between text-[10px] font-extrabold text-slate-700">
-                          <span>S3: Gigi 26</span>
-                          <span className="text-slate-400">Bukal</span>
-                        </div>
-                        <div className="flex flex-col gap-1">
-                          {renderScoreBadge('Debris', activeSextants.s3.debrisScore)}
-                          {renderScoreBadge('Kalkulus', activeSextants.s3.calculusScore)}
-                        </div>
-                      </div>
+                  {/* Highest Plaque Alert Banner for Clinicians */}
+                  {highestSextantKeys.size > 0 && (
+                    <div className="flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-950 text-[11px] font-medium shadow-2xs">
+                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                      <span>
+                        <strong>Sorotan Klinis Dokter:</strong> Sextan berbingkai merah menandakan area dengan akumulasi plak/kalkulus paling tinggi yang menjadi fokus instruksi edukasi.
+                      </span>
                     </div>
-                  </div>
+                  )}
 
-                  {/* Lower Arch (Rahang Bawah: S6, S5, S4) */}
-                  <div className="space-y-1.5 pt-2">
-                    <p className="text-[10px] font-black uppercase text-slate-500 tracking-wider">
-                      RAHANG BAWAH (Lower Arch)
-                    </p>
-                    <div className="grid grid-cols-3 gap-3">
-                      {/* Sextan 6 */}
-                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                        <div className="flex items-center justify-between text-[10px] font-extrabold text-slate-700">
-                          <span>S6: Gigi 46</span>
-                          <span className="text-slate-400">Lingual</span>
-                        </div>
-                        <div className="flex flex-col gap-1">
-                          {renderScoreBadge('Debris', activeSextants.s6.debrisScore)}
-                          {renderScoreBadge('Kalkulus', activeSextants.s6.calculusScore)}
-                        </div>
-                      </div>
+                  {/* Helper for rendering individual sextant card with conditional highlight */}
+                  {(() => {
+                    const renderCard = (key: 's1' | 's2' | 's3' | 's4' | 's5' | 's6', title: string, tooth: string, surface: string) => {
+                      const detail = activeSextants[key];
+                      const isHighest = highestSextantKeys.has(key);
+                      const dScore = detail?.debrisScore ?? 0;
+                      const cScore = detail?.calculusScore ?? 0;
+                      const pPercent = ('plaquePercent' in detail && typeof (detail as any).plaquePercent === 'number') ? (detail as any).plaquePercent : undefined;
 
-                      {/* Sextan 5 */}
-                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                        <div className="flex items-center justify-between text-[10px] font-extrabold text-slate-700">
-                          <span>S5: Gigi 31</span>
-                          <span className="text-slate-400">Labial</span>
+                      return (
+                        <div 
+                          key={key}
+                          className={`p-3 rounded-xl transition-all relative space-y-1.5 ${
+                            isHighest 
+                              ? 'bg-rose-50/90 border-2 border-rose-400 shadow-md ring-2 ring-rose-300/40' 
+                              : 'bg-slate-50 border border-slate-200'
+                          }`}
+                        >
+                          {isHighest && (
+                            <div className="flex items-center gap-1 bg-rose-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full w-max shadow-xs">
+                              <AlertTriangle className="w-2.5 h-2.5" />
+                              <span>Plak / Debris Kritis</span>
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between text-[10px] font-extrabold text-slate-700">
+                            <span className={isHighest ? 'text-rose-950 font-black' : ''}>
+                              {title}: Gigi {tooth}
+                            </span>
+                            <span className={isHighest ? 'text-rose-700 font-bold' : 'text-slate-400'}>
+                              {surface}
+                            </span>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            {renderScoreBadge('Debris', dScore)}
+                            {renderScoreBadge('Kalkulus', cScore)}
+                            {pPercent !== undefined && (
+                              <span className={`px-2 py-0.5 rounded-lg text-[9px] font-extrabold border ${
+                                pPercent >= 45 
+                                  ? 'bg-rose-100 text-rose-900 border-rose-300' 
+                                  : pPercent >= 20 
+                                  ? 'bg-amber-100 text-amber-900 border-amber-300' 
+                                  : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                              }`}>
+                                Plak: {pPercent}%
+                              </span>
+                            )}
+                          </div>
                         </div>
-                        <div className="flex flex-col gap-1">
-                          {renderScoreBadge('Debris', activeSextants.s5.debrisScore)}
-                          {renderScoreBadge('Kalkulus', activeSextants.s5.calculusScore)}
-                        </div>
-                      </div>
+                      );
+                    };
 
-                      {/* Sextan 4 */}
-                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                        <div className="flex items-center justify-between text-[10px] font-extrabold text-slate-700">
-                          <span>S4: Gigi 36</span>
-                          <span className="text-slate-400">Lingual</span>
+                    return (
+                      <>
+                        {/* Upper Arch (Rahang Atas: S1, S2, S3) */}
+                        <div className="space-y-1.5">
+                          <p className="text-[10px] font-black uppercase text-slate-500 tracking-wider">
+                            RAHANG ATAS (Upper Arch)
+                          </p>
+                          <div className="grid grid-cols-3 gap-3">
+                            {renderCard('s1', 'S1', '16', 'Bukal')}
+                            {renderCard('s2', 'S2', '11', 'Labial')}
+                            {renderCard('s3', 'S3', '26', 'Bukal')}
+                          </div>
                         </div>
-                        <div className="flex flex-col gap-1">
-                          {renderScoreBadge('Debris', activeSextants.s4.debrisScore)}
-                          {renderScoreBadge('Kalkulus', activeSextants.s4.calculusScore)}
+
+                        {/* Lower Arch (Rahang Bawah: S6, S5, S4) */}
+                        <div className="space-y-1.5 pt-2">
+                          <p className="text-[10px] font-black uppercase text-slate-500 tracking-wider">
+                            RAHANG BAWAH (Lower Arch)
+                          </p>
+                          <div className="grid grid-cols-3 gap-3">
+                            {renderCard('s6', 'S6', '46', 'Lingual')}
+                            {renderCard('s5', 'S5', '31', 'Labial')}
+                            {renderCard('s4', 'S4', '36', 'Lingual')}
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                  </div>
+                      </>
+                    );
+                  })()}
 
                 </div>
 

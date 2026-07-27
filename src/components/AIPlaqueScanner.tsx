@@ -25,11 +25,237 @@ import {
   HelpCircle,
   Sliders,
   Grid,
-  Lightbulb
+  Lightbulb,
+  Cpu,
+  Image as ImageIcon
 } from 'lucide-react';
 import { AIPlaqueAnalysisResult, AISextantDetail } from '../types';
 import jsPDF from 'jspdf';
 import { generateSextantHygieneAdvice } from '../utils/ohisAdvice';
+
+// ============================================================================
+// LAZY LOADING & CACHING UTILITIES FOR AI PLAQUE SCANNER
+// ============================================================================
+
+const PLAQUE_SCAN_CACHE_PREFIX = 'aistudio_plaque_cache_v2_';
+
+// In-memory cache map for instantaneous 0ms response
+const memoryScanCache = new Map<string, AIPlaqueAnalysisResult>();
+const memoryImageCache = new Map<string, string>();
+
+/**
+ * Fast Hash generator for image strings or URLs
+ */
+export const computeImageHash = (imageStr: string): string => {
+  if (!imageStr) return 'empty_img';
+  let hash = 0;
+  const sampleLength = Math.min(imageStr.length, 3000);
+  const step = Math.max(1, Math.floor(imageStr.length / 600));
+  
+  for (let i = 0; i < sampleLength; i += step) {
+    const char = imageStr.charCodeAt(i);
+    hash = (hash << 5) - hash + char;
+    hash |= 0;
+  }
+  return `hash_${imageStr.length}_${Math.abs(hash)}`;
+};
+
+/**
+ * Retrieve cached scan result from memory or sessionStorage
+ */
+export const getCachedScanResult = (imgHash: string): AIPlaqueAnalysisResult | null => {
+  if (memoryScanCache.has(imgHash)) {
+    return memoryScanCache.get(imgHash)!;
+  }
+  try {
+    const sessionData = sessionStorage.getItem(`${PLAQUE_SCAN_CACHE_PREFIX}${imgHash}`);
+    if (sessionData) {
+      const parsed = JSON.parse(sessionData) as AIPlaqueAnalysisResult;
+      memoryScanCache.set(imgHash, parsed);
+      return parsed;
+    }
+  } catch (err) {
+    console.warn('SessionStorage cache read warning:', err);
+  }
+  return null;
+};
+
+/**
+ * Store scan result in memory and sessionStorage
+ */
+export const setCachedScanResult = (imgHash: string, result: AIPlaqueAnalysisResult) => {
+  memoryScanCache.set(imgHash, result);
+  try {
+    sessionStorage.setItem(`${PLAQUE_SCAN_CACHE_PREFIX}${imgHash}`, JSON.stringify(result));
+  } catch (err) {
+    console.warn('SessionStorage quota exceeded, caching in memory only:', err);
+  }
+};
+
+/**
+ * Client-side Image Resizing & Compression for fast network transfers & smooth rendering
+ */
+export const compressAndResizeImage = (
+  dataUrl: string,
+  maxDimension = 1280,
+  quality = 0.85
+): Promise<string> => {
+  return new Promise((resolve) => {
+    if (!dataUrl || !dataUrl.startsWith('data:image')) {
+      resolve(dataUrl);
+      return;
+    }
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      let { width, height } = img;
+
+      if (width <= maxDimension && height <= maxDimension) {
+        resolve(dataUrl);
+        return;
+      }
+
+      if (width > height) {
+        if (width > maxDimension) {
+          height = Math.round((height * maxDimension) / width);
+          width = maxDimension;
+        }
+      } else {
+        if (height > maxDimension) {
+          width = Math.round((width * maxDimension) / height);
+          height = maxDimension;
+        }
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(dataUrl);
+        return;
+      }
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const compressed = canvas.toDataURL('image/jpeg', quality);
+      resolve(compressed);
+    };
+
+    img.onerror = () => {
+      resolve(dataUrl);
+    };
+
+    img.src = dataUrl;
+  });
+};
+
+/**
+ * Fetch external URL and cache Base64 in memory
+ */
+export const convertUrlToBase64WithCache = async (url: string): Promise<string> => {
+  const urlHash = computeImageHash(url);
+  if (memoryImageCache.has(urlHash)) {
+    return memoryImageCache.get(urlHash)!;
+  }
+
+  try {
+    const res = await fetch(url);
+    const blob = await res.blob();
+    const base64: string = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+
+    const compressed = await compressAndResizeImage(base64, 1280, 0.85);
+    memoryImageCache.set(urlHash, compressed);
+    return compressed;
+  } catch (err) {
+    console.error('Failed to convert image URL to base64:', err);
+    return url;
+  }
+};
+
+/**
+ * Dedicated Lazy-Loaded Image Component for smooth rendering & cached badge display
+ */
+interface LazyPlaqueImageProps {
+  src: string;
+  alt: string;
+  className?: string;
+  showOverlay?: boolean;
+  analysisResult?: AIPlaqueAnalysisResult | null;
+  isFromCache?: boolean;
+}
+
+const LazyPlaqueImage: React.FC<LazyPlaqueImageProps> = ({
+  src,
+  alt,
+  className = 'w-full h-full object-cover',
+  showOverlay = true,
+  analysisResult,
+  isFromCache = false
+}) => {
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    setIsLoaded(false);
+  }, [src]);
+
+  return (
+    <div className="relative w-full h-full overflow-hidden bg-slate-950">
+      {/* Skeleton Loading Placeholder */}
+      {!isLoaded && (
+        <div className="absolute inset-0 bg-slate-900 animate-pulse flex flex-col items-center justify-center p-4 text-center z-10">
+          <div className="w-8 h-8 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin mb-2"></div>
+          <p className="text-[10px] text-indigo-300 font-bold font-mono">Memuat & Mendekompresi Gambar...</p>
+        </div>
+      )}
+
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        decoding="async"
+        onLoad={() => setIsLoaded(true)}
+        className={`${className} transition-opacity duration-300 ${isLoaded ? 'opacity-100' : 'opacity-0'}`}
+      />
+
+      {/* Cache Badge */}
+      {isFromCache && isLoaded && (
+        <div className="absolute top-3 left-3 z-20 px-2.5 py-1 bg-emerald-600/90 text-white border border-emerald-400/50 rounded-full text-[10px] font-black uppercase tracking-wider backdrop-blur-md shadow-md flex items-center gap-1.5 animate-fadeIn">
+          <Zap className="w-3 h-3 text-amber-300 fill-amber-300" />
+          <span>Terakselerasi Cache AI (0ms)</span>
+        </div>
+      )}
+
+      {/* AI Heatmap / Bounding Zone Simulated Overlay */}
+      {analysisResult && showOverlay && isLoaded && (
+        <div className="absolute inset-0 pointer-events-none z-10">
+          <div className="absolute top-[35%] left-[25%] w-[50%] h-[30%] border-2 border-rose-500 bg-rose-500/20 rounded-xl animate-pulse flex items-start justify-start p-1">
+            <span className="text-[9px] font-black uppercase bg-rose-600 text-white px-1.5 py-0.5 rounded shadow-xs">
+              Plak Detected ({analysisResult.scorePlaquePercent}%)
+            </span>
+          </div>
+          
+          {analysisResult.calculusIndexEst > 0 && (
+            <div className="absolute bottom-[20%] left-[30%] w-[40%] h-[20%] border-2 border-amber-500 bg-amber-500/20 rounded-lg flex items-start justify-start p-1">
+              <span className="text-[9px] font-black uppercase bg-amber-600 text-white px-1.5 py-0.5 rounded shadow-xs">
+                Kalkulus / Karang Gigi
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
 
 // Helper function to guarantee valid 6 sextants breakdown
 const ensureSextants = (data: Partial<AIPlaqueAnalysisResult>): {
@@ -71,6 +297,7 @@ interface AIPlaqueScannerProps {
   patientAge?: number;
   patientGender?: 'Laki-laki' | 'Perempuan';
   patientName?: string;
+  onOpenTour?: () => void;
 }
 
 // Sample oral dental photos for instant testing without camera
@@ -93,7 +320,8 @@ export default function AIPlaqueScanner({
   onApplyToForm,
   patientAge,
   patientGender,
-  patientName
+  patientName,
+  onOpenTour
 }: AIPlaqueScannerProps) {
   const [inputMode, setInputMode] = useState<'camera' | 'upload' | 'sample'>('camera');
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
@@ -102,6 +330,7 @@ export default function AIPlaqueScanner({
   const [analysisResult, setAnalysisResult] = useState<AIPlaqueAnalysisResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedToast, setCopiedToast] = useState(false);
+  const [isLoadedFromCache, setIsLoadedFromCache] = useState(false);
 
   // Overlay state for AI annotations on the image
   const [showOverlay, setShowOverlay] = useState(true);
@@ -177,8 +406,8 @@ export default function AIPlaqueScanner({
     };
   }, [inputMode, facingMode]);
 
-  // Capture image from live video
-  const handleSnapPhoto = () => {
+  // Capture image from live video with compression & caching check
+  const handleSnapPhoto = async () => {
     if (!videoRef.current) return;
     const video = videoRef.current;
     const canvas = document.createElement('canvas');
@@ -187,13 +416,27 @@ export default function AIPlaqueScanner({
     const ctx = canvas.getContext('2d');
     if (ctx) {
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
-      setCapturedImage(dataUrl);
+      const rawUrl = canvas.toDataURL('image/jpeg', 0.9);
       stopCamera();
+
+      // Compress and resize image off-thread for fast UI & network response
+      const compressed = await compressAndResizeImage(rawUrl, 1280, 0.85);
+      setCapturedImage(compressed);
+
+      // Instant cache verification
+      const imgHash = computeImageHash(compressed);
+      const cachedResult = getCachedScanResult(imgHash);
+      if (cachedResult) {
+        setAnalysisResult(cachedResult);
+        setIsLoadedFromCache(true);
+      } else {
+        setAnalysisResult(null);
+        setIsLoadedFromCache(false);
+      }
     }
   };
 
-  // Handle file upload
+  // Handle file upload with client-side compression & caching check
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -204,36 +447,50 @@ export default function AIPlaqueScanner({
     }
 
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       const resultStr = reader.result as string;
-      setCapturedImage(resultStr);
       setErrorMsg(null);
+
+      // Asynchronously compress and resize uploaded image
+      const compressed = await compressAndResizeImage(resultStr, 1280, 0.85);
+      setCapturedImage(compressed);
+
+      // Instant cache verification
+      const imgHash = computeImageHash(compressed);
+      const cachedResult = getCachedScanResult(imgHash);
+      if (cachedResult) {
+        setAnalysisResult(cachedResult);
+        setIsLoadedFromCache(true);
+      } else {
+        setAnalysisResult(null);
+        setIsLoadedFromCache(false);
+      }
     };
     reader.readAsDataURL(file);
   };
 
-  // Convert external image URL to base64 for Gemini payload
-  const convertUrlToBase64 = async (url: string): Promise<string> => {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-  };
-
-  // Process AI Analysis
+  // Process AI Analysis with image caching & lazy loading
   const runAIAnalysis = async () => {
     if (!capturedImage) {
       setErrorMsg('Silakan ambil foto atau unggah gambar terlebih dahulu.');
       return;
     }
 
+    // Check image scan cache first before network call
+    const imgHash = computeImageHash(capturedImage);
+    const cachedResult = getCachedScanResult(imgHash);
+
+    if (cachedResult) {
+      setAnalysisResult(cachedResult);
+      setIsLoadedFromCache(true);
+      setIsScanning(false);
+      return;
+    }
+
     setIsScanning(true);
     setErrorMsg(null);
     setAnalysisResult(null);
+    setIsLoadedFromCache(false);
 
     // Progress updates for UX
     const steps = [
@@ -253,7 +510,9 @@ export default function AIPlaqueScanner({
     try {
       let imagePayload = capturedImage;
       if (capturedImage.startsWith('http')) {
-        imagePayload = await convertUrlToBase64(capturedImage);
+        imagePayload = await convertUrlToBase64WithCache(capturedImage);
+      } else {
+        imagePayload = await compressAndResizeImage(capturedImage, 1280, 0.85);
       }
 
       const response = await fetch('/api/ai/detect-plaque', {
@@ -277,12 +536,18 @@ export default function AIPlaqueScanner({
 
       const verifiedSextants = ensureSextants(resData.data);
 
-      setAnalysisResult({
+      const finalResult: AIPlaqueAnalysisResult = {
         ...resData.data,
         sextantBreakdown: verifiedSextants,
         capturedImageUrl: capturedImage,
         timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB'
-      });
+      };
+
+      // Store in scan cache for future instant calls
+      setCachedScanResult(imgHash, finalResult);
+
+      setAnalysisResult(finalResult);
+      setIsLoadedFromCache(false);
     } catch (err: any) {
       clearInterval(interval);
       console.error('AI Plaque Analysis Error:', err);
@@ -455,12 +720,26 @@ ${analysisResult.treatmentRecommendations.map(r => `- ${r}`).join('\n')}
             </div>
           </div>
 
-          {patientName && (
-            <div className="px-4 py-2 bg-white/10 border border-white/20 rounded-2xl backdrop-blur-md text-xs">
-              <p className="text-indigo-200 font-bold">Pasien Terhubung:</p>
-              <p className="text-white font-extrabold text-sm">{patientName} ({patientAge || '-'} TH)</p>
-            </div>
-          )}
+          <div className="flex items-center gap-3">
+            {onOpenTour && (
+              <button
+                type="button"
+                onClick={onOpenTour}
+                className="flex items-center gap-2 px-3.5 py-2 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 rounded-2xl backdrop-blur-md text-xs font-black transition cursor-pointer shadow-sm active:scale-95"
+                title="Buka Panduan Onboarding AI Plaque Scanner"
+              >
+                <Sparkles className="w-4 h-4 text-emerald-300 animate-pulse" />
+                <span>Panduan Tour AI</span>
+              </button>
+            )}
+
+            {patientName && (
+              <div className="px-4 py-2 bg-white/10 border border-white/20 rounded-2xl backdrop-blur-md text-xs">
+                <p className="text-indigo-200 font-bold">Pasien Terhubung:</p>
+                <p className="text-white font-extrabold text-sm">{patientName} ({patientAge || '-'} TH)</p>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -703,31 +982,13 @@ ${analysisResult.treatmentRecommendations.map(r => `- ${r}`).join('\n')}
               {/* CAPTURED OR SELECTED IMAGE PREVIEW */}
               {capturedImage && (
                 <div className="relative w-full h-full group">
-                  <img
+                  <LazyPlaqueImage
                     src={capturedImage}
                     alt="Dental Plaque Preview"
-                    className="w-full h-full object-cover"
+                    showOverlay={showOverlay}
+                    analysisResult={analysisResult}
+                    isFromCache={isLoadedFromCache}
                   />
-
-                  {/* AI Heatmap / Bounding Zone Simulated Overlay */}
-                  {analysisResult && showOverlay && (
-                    <div className="absolute inset-0 pointer-events-none z-10">
-                      {/* Simulated bounding boxes for detected plaque regions */}
-                      <div className="absolute top-[35%] left-[25%] w-[50%] h-[30%] border-2 border-rose-500 bg-rose-500/20 rounded-xl animate-pulse flex items-start justify-start p-1">
-                        <span className="text-[9px] font-black uppercase bg-rose-600 text-white px-1.5 py-0.5 rounded shadow-xs">
-                          Plak Detected ({analysisResult.scorePlaquePercent}%)
-                        </span>
-                      </div>
-                      
-                      {analysisResult.calculusIndexEst > 0 && (
-                        <div className="absolute bottom-[20%] left-[30%] w-[40%] h-[20%] border-2 border-amber-500 bg-amber-500/20 rounded-lg flex items-start justify-start p-1">
-                          <span className="text-[9px] font-black uppercase bg-amber-600 text-white px-1.5 py-0.5 rounded shadow-xs">
-                            Kalkulus / Karang Gigi
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  )}
 
                   {/* Scanning Animation Bar during processing */}
                   {isScanning && (
@@ -752,6 +1013,7 @@ ${analysisResult.treatmentRecommendations.map(r => `- ${r}`).join('\n')}
                         onClick={() => {
                           setCapturedImage(null);
                           setAnalysisResult(null);
+                          setIsLoadedFromCache(false);
                           if (inputMode === 'camera') startCamera();
                         }}
                         className="p-2 bg-slate-900/80 hover:bg-slate-900 text-white rounded-xl backdrop-blur-md border border-white/20 text-xs font-bold cursor-pointer transition shadow-md flex items-center gap-1.5"
@@ -807,18 +1069,35 @@ ${analysisResult.treatmentRecommendations.map(r => `- ${r}`).join('\n')}
                   {SAMPLE_PHOTOS.map(s => (
                     <button
                       key={s.id}
-                      onClick={() => {
+                      onClick={async () => {
                         setCapturedImage(s.url);
-                        setAnalysisResult(null);
+                        const imgHash = computeImageHash(s.url);
+                        const cached = getCachedScanResult(imgHash);
+                        if (cached) {
+                          setAnalysisResult(cached);
+                          setIsLoadedFromCache(true);
+                        } else {
+                          setAnalysisResult(null);
+                          setIsLoadedFromCache(false);
+                        }
                       }}
-                      className={`p-2.5 rounded-2xl border text-left transition cursor-pointer ${
+                      className={`p-2 rounded-2xl border text-left transition cursor-pointer flex items-center gap-2.5 ${
                         capturedImage === s.url 
                           ? 'border-indigo-600 bg-indigo-50/80 ring-2 ring-indigo-500/20' 
                           : 'border-slate-200 bg-slate-50/60 hover:bg-white'
                       }`}
                     >
-                      <p className="text-xs font-bold text-slate-800 line-clamp-1">{s.title}</p>
-                      <p className="text-[10px] text-slate-500 mt-0.5 line-clamp-1">{s.description}</p>
+                      <img
+                        src={s.url}
+                        alt={s.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-10 h-10 rounded-xl object-cover shrink-0 border border-slate-200"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-800 line-clamp-1">{s.title}</p>
+                        <p className="text-[10px] text-slate-500 mt-0.5 line-clamp-1">{s.description}</p>
+                      </div>
                     </button>
                   ))}
                 </div>

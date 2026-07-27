@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef } from 'react';
 import { Search, Trash2, Eye, ShieldAlert, CheckCircle2, User, ChevronLeft, ChevronRight, X, Heart, AlertCircle, Sparkles, Calendar, MapPin, BookOpen, HeartPulse, ListChecks, FileDown, UploadCloud, FileSpreadsheet, RefreshCw, Award } from 'lucide-react';
 import { RespondentData } from '../types';
 import Odontogram from './Odontogram';
-import { exportToExcel, exportToPdf, generateExcelTemplate, parseImportExcel, exportIndividualPdf } from '../lib/surveyEngine';
+import { exportToExcel, exportToPdf, generateExcelTemplate, parseImportExcel, exportIndividualPdf, generateMockRespondents } from '../lib/surveyEngine';
 import DentalHygieneCard from './DentalHygieneCard';
 
 interface RespondentsListProps {
@@ -263,7 +263,7 @@ export default function RespondentsList({ respondents, onDeleteRespondent, onImp
             onClick={() => exportToPdf(respondents, "Laporan Bulanan & Rekap Analisis")}
             disabled={respondents.length === 0}
             className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-[10px] font-black uppercase tracking-wider rounded-xl shadow-xs cursor-pointer transition flex items-center gap-1.5"
-            title="Ekspor Laporan Bulanan & Rekapitulasi Epidemiologi 40 Responden (PDF)"
+            title="Ekspor Laporan Bulanan & Rekapitulasi Epidemiologi Seluruh Responden (PDF)"
           >
             <FileDown className="w-3.5 h-3.5" /> PDF Laporan Bulanan & Rekap
           </button>
@@ -274,7 +274,7 @@ export default function RespondentsList({ respondents, onDeleteRespondent, onImp
             className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-[10px] font-black uppercase tracking-wider rounded-xl shadow-xs cursor-pointer transition flex items-center gap-1.5"
             title="Ekspor Seluruh Responden ke Format Excel Laporan Bulanan (XLSX)"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5" /> Excel Laporan Bulanan (40 Data)
+            <FileSpreadsheet className="w-3.5 h-3.5" /> Excel Laporan Bulanan ({respondents.length} Data)
           </button>
         </div>
 

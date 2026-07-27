@@ -1,4 +1,4 @@
-import { RespondentData, SoftTissueExam } from '../types';
+import { RespondentData, SoftTissueExam, OhisSextants } from '../types';
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 
@@ -1194,18 +1194,34 @@ export function triggerPrint() {
 // 8. DATA SEEDER (MATCHING 30 OCT 2025 SPREADSHEET)
 // ==========================================
 
-export function generateMockRespondents(count: number = 40): RespondentData[] {
+export function generateMockRespondents(count: number = 120): RespondentData[] {
   const respondents: RespondentData[] = [];
   
   const fullNames = [
-    'Ahmad Fauzi', 'Siti Aminah', 'Budi Santoso', 'Dewi Lestari', 'Rizky Pratama',
-    'Nabila Putri', 'Bayu Perkasa', 'Anisa Rahma', 'Irfan Kholid', 'Nurul Hidayah',
-    'Farhan Hidayat', 'Aulia Zahra', 'Dimas Anggara', 'Fitri Handayani', 'Gita Gutawa',
-    'Hafiz Firdaus', 'Indah Permata', 'Joko Susilo', 'Kania Dewi', 'Lukman Hakim',
-    'Maya Safitri', 'Naufal Abdi', 'Olivia Rosita', 'Putra Utama', 'Qori Sandioriva',
-    'Raden Mas Said', 'Salsabila Aulia', 'Taufik Hidayat', 'Utami Suci', 'Vina Panduwinata',
-    'Wahyu Hidayat', 'Xena Aprilia', 'Yusuf Mansur', 'Zahra Amalia', 'Andi Hermawan',
-    'Bunga Citra', 'Cakra Khan', 'Dini Aminarti', 'Endah Larasati', 'Fajar Sadboy'
+    'Ahmad Fauzi Nurhidayat', 'Siti Aminah Mardiah', 'Budi Santoso Wijaya', 'Dewi Lestari Rahayu', 'Rizky Pratama Putra',
+    'Nabila Putri Azzahra', 'Bayu Perkasa Kusuma', 'Anisa Rahma Wati', 'Irfan Kholid Muammar', 'Nurul Hidayah Syafitri',
+    'Farhan Hidayatullah', 'Aulia Zahra Maharani', 'Dimas Anggara Setiawan', 'Fitri Handayani Sukma', 'Gita Gutawa Pertiwi',
+    'Hafiz Firdaus Robbani', 'Indah Permata Sari', 'Joko Susilo Utomo', 'Kania Dewi Anggraini', 'Lukman Hakim Sujadi',
+    'Maya Safitri Kusumawardhani', 'Naufal Abdi Alghifari', 'Olivia Rosita Cahyani', 'Putra Utama Subagja', 'Qori Sandioriva',
+    'Raden Mas Said', 'Salsabila Aulia Rahmani', 'Taufik Hidayat Maulana', 'Utami Suci Rahmawati', 'Vina Panduwinata',
+    'Wahyu Hidayat Saputra', 'Xena Aprilia Putri', 'Yusuf Mansur Alfarisi', 'Zahra Amalia Insani', 'Andi Hermawan Setiadi',
+    'Bunga Citra Lestari', 'Cakra Khan Prabowo', 'Dini Aminarti Suci', 'Endah Larasati Pertiwi', 'Fajar Sadboy Pratama',
+    'Galih Ginanjar Nugraha', 'Hanifah Nuraini', 'Indira Kalistha Maharani', 'Jamaluddin Syah', 'Kirana Larasati',
+    'Lesti Kejora Andryani', 'Muhammad Rizky Billar', 'Nia Ramadhani Bakrie', 'Olla Ramlan Suherman', 'Prilly Latuconsina',
+    'Raffi Ahmad Farid', 'Nagita Slavina Mariana', 'Sule Sutisna', 'Titi Kamal Sugiono', 'Ussy Sulistiawaty',
+    'Verrell Bramasta', 'Wika Salim Septiana', 'Yuni Shara Wahyuningrum', 'Zaskia Adya Mecca', 'Arsy Hermansyah',
+    'Bilqis Khumairah Razak', 'Cinta Laura Kiehl', 'Desta Mahendra', 'Enzy Storia Leovarisa', 'Gading Marten',
+    'Hito Caesar Pangalila', 'Isyana Sarasvati', 'Jefri Nichol', 'Keanu Angelo', 'Laura Basuki',
+    'Mikha Tambayong', 'Nicholas Saputra', 'Pevita Pearce', 'Raisa Andriana', 'Sherina Munaf',
+    'Tulus Tulusan', 'Vincent Rompies', 'Yuki Kato', 'Ziva Magnolya', 'Afgan Syahreza',
+    'Adipati Dolken Pratama', 'Anya Geraldine Putri', 'Baim Wong Subagja', 'Chelsea Islan Wijaya', 'Dian Sastrowardoyo',
+    'Eva Celia Lesmana', 'Fedi Nuril Hidayat', 'Githa Nafeeza Rahma', 'Hamish Daud Wyllie', 'Iqbaal Ramadhan Putra',
+    'Joe Taslim Wibowo', 'Kevin Julio Chandra', 'Luna Maya Sugeng', 'Maudy Ayunda Faza', 'Najwa Shihab Assegaf',
+    'Oka Antara Prasetya', 'Poppy Sovia Agustina', 'Raline Shah Fitri', 'Reza Rahadian Matulessy', 'Sitha Marino Putri',
+    'Tora Sudiro Kusumah', 'Unique Priscilla Maurella', 'Vino G Bastian', 'Wulan Guritno Lorraine', 'Yayan Ruhian Perkasa',
+    'Zara Adhisty Sundari', 'Abimana Aryasatya', 'Bunga Zainal Anggraini', 'Chicco Jerikho Jarumillind', 'Donny Damara Prasetya',
+    'Ernest Prakasa Wijaya', 'Febby Rastanty Suci', 'Ge Pamungkas Putra', 'Herjunot Ali Syafiq', 'Indah Indriana Sari',
+    'Jihane Almira Chedid', 'Kimberly Rider Smith', 'Lukman Sardi Wibowo', 'Marsha Timothy Susilo', 'Nadya Arina Pramudita'
   ];
 
   const sdSchools = ['SD Negeri Margahayu 1', 'SD Negeri Margahayu 2', 'SDN Cibeunying 1', 'SDIT Al-Azhar'];
@@ -1350,6 +1366,18 @@ export function generateMockRespondents(count: number = 40): RespondentData[] {
     if (ohisScore > 1.2 && ohisScore <= 3.0) ohisCategory = 'Sedang';
     else if (ohisScore > 3.0) ohisCategory = 'Buruk';
 
+    const dBase = Math.min(3, Math.floor(debrisIndex));
+    const cBase = Math.min(3, Math.floor(calculusIndex));
+
+    const ohisSextants: OhisSextants = {
+      s1: { toothCode: ageGroup === '5-10' ? '55' : '16', sextantName: 'Sextan 1 (Kanan Atas)', surface: 'Bukal', debrisScore: Math.min(3, dBase + (i % 2)), calculusScore: Math.min(3, cBase) },
+      s2: { toothCode: ageGroup === '5-10' ? '51' : '11', sextantName: 'Sextan 2 (Depan Atas)', surface: 'Labial', debrisScore: dBase, calculusScore: Math.min(3, cBase) },
+      s3: { toothCode: ageGroup === '5-10' ? '65' : '26', sextantName: 'Sextan 3 (Kiri Atas)', surface: 'Bukal', debrisScore: dBase, calculusScore: Math.min(3, cBase + ((i + 1) % 2)) },
+      s4: { toothCode: ageGroup === '5-10' ? '75' : '36', sextantName: 'Sextan 4 (Kiri Bawah)', surface: 'Lingual', debrisScore: Math.min(3, dBase + ((i + 2) % 2)), calculusScore: Math.min(3, cBase) },
+      s5: { toothCode: ageGroup === '5-10' ? '71' : '31', sextantName: 'Sextan 5 (Depan Bawah)', surface: 'Labial', debrisScore: dBase, calculusScore: Math.min(3, cBase + (i % 2)) },
+      s6: { toothCode: ageGroup === '5-10' ? '85' : '46', sextantName: 'Sextan 6 (Kanan Bawah)', surface: 'Lingual', debrisScore: dBase, calculusScore: Math.min(3, cBase) },
+    };
+
     const diagnosis = gtKaries > 0 ? 'Karies superfisialis gigi tetap' : gsKaries > 0 ? 'Karies aktif gigi sulung' : 'Kondisi gigi dan mulut sehat';
     const rencanaPerawatan = gtKaries > 0 ? 'Tumpatan resin komposit' : gsKaries > 0 ? 'Restorasi glass ionomer cement' : 'Edukasi & kontrol rutin berkala';
 
@@ -1379,6 +1407,7 @@ export function generateMockRespondents(count: number = 40): RespondentData[] {
       calculusIndex,
       ohisScore,
       ohisCategory,
+      ohisSextants,
       cpiScore: i % 6 === 0 ? 1 : 0,
       gingivitis: i % 5 === 0,
       fluorosis: false,

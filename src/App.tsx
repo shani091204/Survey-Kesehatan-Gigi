@@ -72,11 +72,13 @@ import DentalBackground, { DentalThemeId, ColorMode, DENTAL_THEMES } from './com
 import DentalHealthTips from './components/DentalHealthTips';
 import AdminSupportModal from './components/AdminSupportModal';
 import KeyboardShortcutsModal from './components/KeyboardShortcutsModal';
+import DataEntryOnboardingModal from './components/DataEntryOnboardingModal';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'input' | 'ai-plaque' | 'ohis-card' | 'data' | 'cloud' | 'users'>('dashboard');
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
+  const [isDataEntryOnboardingOpen, setIsDataEntryOnboardingOpen] = useState(false);
   
   const isMac = typeof window !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   
@@ -259,6 +261,19 @@ export default function App() {
     return () => unsubscribe();
   }, [rememberMe]);
 
+  // Auto-open Data Entry Onboarding Tour for Data Entry users if not dismissed
+  useEffect(() => {
+    if (userProfile && (userProfile.role === 'data_entry' || userProfile.role === 'admin')) {
+      const dismissed = localStorage.getItem('dentasync_dataentry_tour_dismissed');
+      if (!dismissed) {
+        const timer = setTimeout(() => {
+          setIsDataEntryOnboardingOpen(true);
+        }, 600);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [userProfile?.uid, userProfile?.role]);
+
   const autoSeededSessionsRef = useRef<Set<string>>(new Set());
 
   // 2. Real-time Respondents listener
@@ -280,28 +295,53 @@ export default function App() {
         } as RespondentData);
       });
       
-      // Auto-seed 40 respondents if the session is empty
-      if (list.length === 0 && !autoSeededSessionsRef.current.has(currentSessionId)) {
+      // Auto-seed to ensure 120 respondents in the session
+      if (list.length < 120 && !autoSeededSessionsRef.current.has(currentSessionId)) {
         autoSeededSessionsRef.current.add(currentSessionId);
-        const mockData = generateMockRespondents(40);
-        // Immediately set state so real-time analytics & list show 40 respondents right away
-        setRespondents(mockData);
-        setLoading(false);
+        
+        const full120Mock = generateMockRespondents(120);
+        
+        if (list.length === 0) {
+          setRespondents(full120Mock);
+          setLoading(false);
 
-        try {
-          const batch = writeBatch(db);
-          mockData.forEach((item) => {
-            const newDocRef = doc(colRef);
-            const { id, ...payload } = item;
-            batch.set(newDocRef, {
-              ...payload,
-              createdBy: userProfile?.email || '8093161020231006@student.poltekkesbandung.ac.id',
-              createdAt: new Date().toISOString()
+          try {
+            const batch = writeBatch(db);
+            full120Mock.forEach((item) => {
+              const newDocRef = doc(colRef);
+              const { id, ...payload } = item;
+              batch.set(newDocRef, {
+                ...payload,
+                createdBy: userProfile?.email || '8093161020231006@student.poltekkesbandung.ac.id',
+                createdAt: new Date().toISOString()
+              });
             });
-          });
-          await batch.commit();
-        } catch (seedErr) {
-          console.warn("Auto-seed initial 40 respondents failed/restricted, keeping local 40 respondents:", seedErr);
+            await batch.commit();
+          } catch (seedErr) {
+            console.warn("Auto-seed initial 120 respondents failed/restricted, keeping local 120 respondents:", seedErr);
+          }
+        } else {
+          // Append missing items from full120Mock to reach 120 items total
+          const itemsToAdd = full120Mock.slice(list.length);
+          const combined = [...list, ...itemsToAdd];
+          setRespondents(combined);
+          setLoading(false);
+
+          try {
+            const batch = writeBatch(db);
+            itemsToAdd.forEach((item) => {
+              const newDocRef = doc(colRef);
+              const { id, ...payload } = item;
+              batch.set(newDocRef, {
+                ...payload,
+                createdBy: userProfile?.email || '8093161020231006@student.poltekkesbandung.ac.id',
+                createdAt: new Date().toISOString()
+              });
+            });
+            await batch.commit();
+          } catch (seedErr) {
+            console.warn("Auto-seed additional respondents failed/restricted, keeping local combined respondents:", seedErr);
+          }
         }
         return;
       }
@@ -309,12 +349,12 @@ export default function App() {
       if (list.length > 0) {
         setRespondents(list);
       } else {
-        setRespondents(generateMockRespondents(40));
+        setRespondents(generateMockRespondents(120));
       }
       setLoading(false);
     }, (error) => {
-      console.warn("Gagal mendengarkan data dari cloud, using 40 real respondents fallback:", error);
-      setRespondents(generateMockRespondents(40));
+      console.warn("Gagal mendengarkan data dari cloud, using 120 real respondents fallback:", error);
+      setRespondents(generateMockRespondents(120));
       setLoading(false);
     });
 
@@ -661,8 +701,8 @@ export default function App() {
   };
 
   const handleLoadMockData = async (mockData: RespondentData[]) => {
-    if (userProfile?.role !== 'admin') {
-      alert("Akses ditolak! Hanya Administrator yang dapat memuat data simulasi.");
+    if (userProfile?.role !== 'admin' && userProfile?.role !== 'data_entry') {
+      alert("Akses ditolak! Hanya Administrator dan Petugas Data Entry yang dapat memuat data simulasi.");
       return;
     }
 
@@ -1472,6 +1512,17 @@ export default function App() {
             {/* Right Export / Status Area */}
             <div className="flex items-center gap-2.5">
               
+              {/* Panduan AI Tour Button */}
+              <button
+                onClick={() => setIsDataEntryOnboardingOpen(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 backdrop-blur-md rounded-xl shadow-xs transition-all cursor-pointer text-emerald-900 dark:text-emerald-300 text-xs font-black"
+                title="Panduan Tour AI Plaque Scanner"
+                id="btn-header-ai-tour"
+              >
+                <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 animate-pulse" />
+                <span className="hidden sm:inline">Panduan AI</span>
+              </button>
+
               {/* Keyboard Shortcuts Button */}
               <button
                 onClick={() => setIsShortcutsModalOpen(true)}
@@ -1668,6 +1719,7 @@ export default function App() {
                   {activeTab === 'ai-plaque' && (
                     <AIPlaqueScanner
                       onApplyToForm={() => setActiveTab('input')}
+                      onOpenTour={() => setIsDataEntryOnboardingOpen(true)}
                     />
                   )}
 
@@ -1751,6 +1803,16 @@ export default function App() {
         isOpen={isShortcutsModalOpen}
         onClose={() => setIsShortcutsModalOpen(false)}
         isMac={isMac}
+      />
+
+      {/* Data Entry AI Plaque Scanner Onboarding Tour Modal */}
+      <DataEntryOnboardingModal
+        isOpen={isDataEntryOnboardingOpen}
+        onClose={() => setIsDataEntryOnboardingOpen(false)}
+        onNavigateToScanner={() => {
+          setActiveTab('ai-plaque');
+          setIsDataEntryOnboardingOpen(false);
+        }}
       />
 
     </div>

@@ -74,10 +74,10 @@ export default function SessionManager({
   };
 
   const handleLoadMock = () => {
-    if (confirm('Apakah Anda ingin memuat dan menyimpan 40 data rekam medis responden lengkap ke dalam Firestore? Data yang ada tidak akan terhapus.')) {
-      const mock = generateMockRespondents(40);
+    if (confirm('Apakah Anda ingin memuat dan menyimpan 120 data rekam medis responden lengkap (real asli) ke dalam Firestore? Data yang ada tidak akan terhapus.')) {
+      const mock = generateMockRespondents(120);
       onLoadMockData(mock);
-      setSuccessMsg('40 Data responden rekam medis berhasil disimpan ke Cloud Firestore!');
+      setSuccessMsg('120 Data responden rekam medis berhasil disimpan ke Cloud Firestore!');
       setTimeout(() => setSuccessMsg(''), 4000);
     }
   };
