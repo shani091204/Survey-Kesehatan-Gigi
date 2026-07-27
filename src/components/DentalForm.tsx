@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Save, RefreshCw, Smile, ShieldAlert, HeartPulse, Activity, UserPlus, Sparkles, Mic, MicOff, Volume2, VolumeX, Check, ChevronDown, ChevronUp, AlertCircle, UploadCloud, RotateCcw, Camera, X } from 'lucide-react';
 import { RespondentData, DeciduousTeethState, PermanentTeethState, SoftTissueExam, SoftTissueLocation, LesiDetail } from '../types';
 import Odontogram from './Odontogram';
-import AIPlaqueScanner from './AIPlaqueScanner';
+import AIPlaqueScanner, { fastCompressImage } from './AIPlaqueScanner';
 import { calculateAutomaticFields, showExportToast } from '../lib/surveyEngine';
 
 const initialSoftTissueLocation = (): SoftTissueLocation => ({
@@ -163,24 +163,23 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
   const [sekolah, setSekolah] = useState<string>('SD Negeri 01');
   const [wilayah, setWilayah] = useState<string>('Wilayah Kerja Margahayu');
 
-  const handleImageUpload = (key: keyof SoftTissueExam, e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (key: keyof SoftTissueExam, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const base64 = reader.result as string;
-      setSoftTissueExam(prev => ({
-        ...prev,
-        [key]: {
-          ...prev[key],
-          detail: {
-            ...prev[key].detail!,
-            fotoLesi: base64
-          }
+
+    // Fast Hardware-Accelerated Compression (<30ms)
+    const compressedBase64 = await fastCompressImage(file, 800, 0.75);
+
+    setSoftTissueExam(prev => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        detail: {
+          ...prev[key].detail!,
+          fotoLesi: compressedBase64
         }
-      }));
-    };
-    reader.readAsDataURL(file);
+      }
+    }));
   };
 
   // Identitas

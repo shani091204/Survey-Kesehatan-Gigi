@@ -1,9 +1,10 @@
 import React, { useState, useMemo } from 'react';
-import { Award, CheckCircle, AlertTriangle, Users, BookOpen, Briefcase, Calendar, MapPin, Filter, RefreshCw, Layers, CheckSquare, ShieldCheck, HeartPulse, FileDown, FileSpreadsheet, CheckCircle2, FileText } from 'lucide-react';
+import { Award, CheckCircle, AlertTriangle, Users, BookOpen, Briefcase, Calendar, MapPin, Filter, RefreshCw, Layers, CheckSquare, ShieldCheck, HeartPulse, FileDown, FileSpreadsheet, CheckCircle2, FileText, Calculator } from 'lucide-react';
 import { RespondentData, UserProfile } from '../types';
 import { calculateSurveyStats, exportToPdf, exportToExcel } from '../lib/surveyEngine';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import InspectionScheduleModule from './InspectionScheduleModule';
+import BivariateAnalysisModule from './BivariateAnalysisModule';
 
 interface DashboardProps {
   respondents: RespondentData[];
@@ -590,6 +591,11 @@ export default function Dashboard({ respondents, currentUser, currentSessionId }
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Modul Analisis Kuantitatif Bivariat Epidemiologi */}
+      <div className="pt-4 border-t border-indigo-950/10">
+        <BivariateAnalysisModule respondents={filteredRespondents} />
       </div>
 
       {/* Modul Jadwal Pemeriksaan & Kunjungan Ulang Pasien */}

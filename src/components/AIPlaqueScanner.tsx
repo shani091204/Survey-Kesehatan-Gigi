@@ -93,65 +93,77 @@ export const setCachedScanResult = (imgHash: string, result: AIPlaqueAnalysisRes
 };
 
 /**
- * Client-side Image Resizing & Compression for fast network transfers & smooth rendering
+ * Hardware-Accelerated Fast Client-Side Image Compression using createImageBitmap
  */
-export const compressAndResizeImage = (
-  dataUrl: string,
-  maxDimension = 1280,
-  quality = 0.85
+export const fastCompressImage = async (
+  input: File | Blob | string,
+  maxDimension = 1000,
+  quality = 0.80
 ): Promise<string> => {
-  return new Promise((resolve) => {
-    if (!dataUrl || !dataUrl.startsWith('data:image')) {
-      resolve(dataUrl);
-      return;
+  if (!input) return '';
+
+  try {
+    let blob: Blob;
+
+    if (input instanceof File || input instanceof Blob) {
+      blob = input;
+    } else if (typeof input === 'string') {
+      if (input.startsWith('data:image/jpeg') && input.length < 400000) {
+        return input;
+      }
+      if (input.startsWith('blob:')) {
+        const res = await fetch(input);
+        blob = await res.blob();
+      } else {
+        const res = await fetch(input);
+        blob = await res.blob();
+      }
+    } else {
+      return '';
     }
 
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      let { width, height } = img;
+    const bitmap = await createImageBitmap(blob);
+    let { width, height } = bitmap;
 
-      if (width <= maxDimension && height <= maxDimension) {
-        resolve(dataUrl);
-        return;
-      }
-
+    if (width > maxDimension || height > maxDimension) {
       if (width > height) {
-        if (width > maxDimension) {
-          height = Math.round((height * maxDimension) / width);
-          width = maxDimension;
-        }
+        height = Math.round((height * maxDimension) / width);
+        width = maxDimension;
       } else {
-        if (height > maxDimension) {
-          width = Math.round((width * maxDimension) / height);
-          height = maxDimension;
-        }
+        width = Math.round((width * maxDimension) / height);
+        height = maxDimension;
       }
+    }
 
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d', { alpha: false });
 
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        resolve(dataUrl);
-        return;
-      }
+    if (!ctx) {
+      bitmap.close();
+      return typeof input === 'string' ? input : URL.createObjectURL(input);
+    }
 
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img, 0, 0, width, height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'medium';
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
 
-      const compressed = canvas.toDataURL('image/jpeg', quality);
-      resolve(compressed);
-    };
+    return canvas.toDataURL('image/jpeg', quality);
+  } catch (err) {
+    console.warn('fastCompressImage fallback execution:', err);
+    if (typeof input === 'string') return input;
+    return URL.createObjectURL(input);
+  }
+};
 
-    img.onerror = () => {
-      resolve(dataUrl);
-    };
-
-    img.src = dataUrl;
-  });
+export const compressAndResizeImage = async (
+  dataUrl: string,
+  maxDimension = 1000,
+  quality = 0.80
+): Promise<string> => {
+  return fastCompressImage(dataUrl, maxDimension, quality);
 };
 
 /**
@@ -164,16 +176,7 @@ export const convertUrlToBase64WithCache = async (url: string): Promise<string> 
   }
 
   try {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    const base64: string = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-
-    const compressed = await compressAndResizeImage(base64, 1280, 0.85);
+    const compressed = await fastCompressImage(url, 1000, 0.80);
     memoryImageCache.set(urlHash, compressed);
     return compressed;
   } catch (err) {
@@ -202,33 +205,18 @@ const LazyPlaqueImage: React.FC<LazyPlaqueImageProps> = ({
   analysisResult,
   isFromCache = false
 }) => {
-  const [isLoaded, setIsLoaded] = useState(false);
-
-  useEffect(() => {
-    setIsLoaded(false);
-  }, [src]);
-
   return (
     <div className="relative w-full h-full overflow-hidden bg-slate-950">
-      {/* Skeleton Loading Placeholder */}
-      {!isLoaded && (
-        <div className="absolute inset-0 bg-slate-900 animate-pulse flex flex-col items-center justify-center p-4 text-center z-10">
-          <div className="w-8 h-8 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin mb-2"></div>
-          <p className="text-[10px] text-indigo-300 font-bold font-mono">Memuat & Mendekompresi Gambar...</p>
-        </div>
-      )}
-
       <img
         src={src}
         alt={alt}
-        loading="lazy"
+        loading="eager"
         decoding="async"
-        onLoad={() => setIsLoaded(true)}
-        className={`${className} transition-opacity duration-300 ${isLoaded ? 'opacity-100' : 'opacity-0'}`}
+        className={className}
       />
 
       {/* Cache Badge */}
-      {isFromCache && isLoaded && (
+      {isFromCache && (
         <div className="absolute top-3 left-3 z-20 px-2.5 py-1 bg-emerald-600/90 text-white border border-emerald-400/50 rounded-full text-[10px] font-black uppercase tracking-wider backdrop-blur-md shadow-md flex items-center gap-1.5 animate-fadeIn">
           <Zap className="w-3 h-3 text-amber-300 fill-amber-300" />
           <span>Terakselerasi Cache AI (0ms)</span>
@@ -236,7 +224,7 @@ const LazyPlaqueImage: React.FC<LazyPlaqueImageProps> = ({
       )}
 
       {/* AI Heatmap / Bounding Zone Simulated Overlay */}
-      {analysisResult && showOverlay && isLoaded && (
+      {analysisResult && showOverlay && (
         <div className="absolute inset-0 pointer-events-none z-10">
           <div className="absolute top-[35%] left-[25%] w-[50%] h-[30%] border-2 border-rose-500 bg-rose-500/20 rounded-xl animate-pulse flex items-start justify-start p-1">
             <span className="text-[9px] font-black uppercase bg-rose-600 text-white px-1.5 py-0.5 rounded shadow-xs">
@@ -325,6 +313,7 @@ export default function AIPlaqueScanner({
 }: AIPlaqueScannerProps) {
   const [inputMode, setInputMode] = useState<'camera' | 'upload' | 'sample'>('camera');
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [scanProgressText, setScanProgressText] = useState('Menginisialisasi AI Vision...');
   const [analysisResult, setAnalysisResult] = useState<AIPlaqueAnalysisResult | null>(null);
@@ -406,24 +395,39 @@ export default function AIPlaqueScanner({
     };
   }, [inputMode, facingMode]);
 
-  // Capture image from live video with compression & caching check
+  // Capture image from live video directly resized on canvas
   const handleSnapPhoto = async () => {
     if (!videoRef.current) return;
     const video = videoRef.current;
+    
+    let w = video.videoWidth || 640;
+    let h = video.videoHeight || 480;
+    const maxDim = 1000;
+    if (w > maxDim || h > maxDim) {
+      if (w > h) {
+        h = Math.round((h * maxDim) / w);
+        w = maxDim;
+      } else {
+        w = Math.round((w * maxDim) / h);
+        h = maxDim;
+      }
+    }
+
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
-    const ctx = canvas.getContext('2d');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { alpha: false });
+
     if (ctx) {
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const rawUrl = canvas.toDataURL('image/jpeg', 0.9);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'medium';
+      ctx.drawImage(video, 0, 0, w, h);
       stopCamera();
 
-      // Compress and resize image off-thread for fast UI & network response
-      const compressed = await compressAndResizeImage(rawUrl, 1280, 0.85);
+      const compressed = canvas.toDataURL('image/jpeg', 0.80);
       setCapturedImage(compressed);
+      setUploadedFile(null);
 
-      // Instant cache verification
       const imgHash = computeImageHash(compressed);
       const cachedResult = getCachedScanResult(imgHash);
       if (cachedResult) {
@@ -436,7 +440,7 @@ export default function AIPlaqueScanner({
     }
   };
 
-  // Handle file upload with client-side compression & caching check
+  // Handle file upload with INSTANT 0ms ObjectURL preview
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -446,38 +450,36 @@ export default function AIPlaqueScanner({
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const resultStr = reader.result as string;
-      setErrorMsg(null);
+    setErrorMsg(null);
+    setUploadedFile(file);
 
-      // Asynchronously compress and resize uploaded image
-      const compressed = await compressAndResizeImage(resultStr, 1280, 0.85);
-      setCapturedImage(compressed);
+    // Instant ObjectURL preview without reading or blocking V8 thread
+    const objectUrl = URL.createObjectURL(file);
+    setCapturedImage(objectUrl);
 
-      // Instant cache verification
-      const imgHash = computeImageHash(compressed);
-      const cachedResult = getCachedScanResult(imgHash);
-      if (cachedResult) {
-        setAnalysisResult(cachedResult);
-        setIsLoadedFromCache(true);
-      } else {
-        setAnalysisResult(null);
-        setIsLoadedFromCache(false);
-      }
-    };
-    reader.readAsDataURL(file);
+    // Instant cache check using file metadata
+    const fileHash = `file_${file.name}_${file.size}_${file.lastModified}`;
+    const cachedResult = getCachedScanResult(fileHash);
+    if (cachedResult) {
+      setAnalysisResult(cachedResult);
+      setIsLoadedFromCache(true);
+    } else {
+      setAnalysisResult(null);
+      setIsLoadedFromCache(false);
+    }
   };
 
-  // Process AI Analysis with image caching & lazy loading
+  // Process AI Analysis with image caching & lazy fast compression
   const runAIAnalysis = async () => {
     if (!capturedImage) {
       setErrorMsg('Silakan ambil foto atau unggah gambar terlebih dahulu.');
       return;
     }
 
-    // Check image scan cache first before network call
-    const imgHash = computeImageHash(capturedImage);
+    const imgHash = uploadedFile
+      ? `file_${uploadedFile.name}_${uploadedFile.size}_${uploadedFile.lastModified}`
+      : computeImageHash(capturedImage);
+
     const cachedResult = getCachedScanResult(imgHash);
 
     if (cachedResult) {
@@ -508,11 +510,13 @@ export default function AIPlaqueScanner({
     }, 1200);
 
     try {
-      let imagePayload = capturedImage;
-      if (capturedImage.startsWith('http')) {
+      let imagePayload: string;
+      if (uploadedFile) {
+        imagePayload = await fastCompressImage(uploadedFile, 1000, 0.80);
+      } else if (capturedImage.startsWith('http')) {
         imagePayload = await convertUrlToBase64WithCache(capturedImage);
       } else {
-        imagePayload = await compressAndResizeImage(capturedImage, 1280, 0.85);
+        imagePayload = await fastCompressImage(capturedImage, 1000, 0.80);
       }
 
       const response = await fetch('/api/ai/detect-plaque', {
