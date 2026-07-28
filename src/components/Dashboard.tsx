@@ -5,6 +5,8 @@ import { calculateSurveyStats, exportToPdf, exportToExcel } from '../lib/surveyE
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import InspectionScheduleModule from './InspectionScheduleModule';
 import BivariateAnalysisModule from './BivariateAnalysisModule';
+import OralHygieneTrendModule from './OralHygieneTrendModule';
+import OralDiseaseRiskPredictionModule from './OralDiseaseRiskPredictionModule';
 
 interface DashboardProps {
   respondents: RespondentData[];
@@ -591,6 +593,16 @@ export default function Dashboard({ respondents, currentUser, currentSessionId }
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Modul Analisis Prediksi Risiko Penyakit Mulut (Statistical AI Model) */}
+      <div className="pt-4 border-t border-indigo-950/10">
+        <OralDiseaseRiskPredictionModule respondents={filteredRespondents} />
+      </div>
+
+      {/* Modul Analisis Visual Tren Skor Plak & OHI-S Dari Waktu ke Waktu */}
+      <div className="pt-4 border-t border-indigo-950/10">
+        <OralHygieneTrendModule respondents={filteredRespondents} />
       </div>
 
       {/* Modul Analisis Kuantitatif Bivariat Epidemiologi */}
