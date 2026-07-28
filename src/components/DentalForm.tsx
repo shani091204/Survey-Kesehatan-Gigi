@@ -859,14 +859,14 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
     }
   };
 
-  // Numeric adjustment helper with touch target considerations
+  // Numeric adjustment helper with touch target considerations & multi-step support
   const adjustValue = (
     type: 'sulung' | 'tetap', 
     field: keyof DeciduousTeethState | keyof PermanentTeethState, 
     delta: number
   ) => {
-    // If aggregates are adjusted manually, we can search for a tooth with the old status and update it to the new status
-    // to preserve visual sync! This is an amazing luxury feature.
+    if (delta === 0) return;
+
     const permMap: Record<keyof PermanentTeethState, string> = {
       sehat: '0',
       karies: '1',
@@ -896,27 +896,33 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
     const targetCode = type === 'sulung' ? decidMap[field as keyof DeciduousTeethState] : permMap[field as keyof PermanentTeethState];
     const defaultCode = type === 'sulung' ? 'A' : '0';
 
-    if (delta > 0) {
-      // Find a tooth that currently is "default" or other and make it the targetCode
-      const candidates = type === 'sulung' 
-        ? ['55', '54', '53', '52', '51', '61', '62', '63', '64', '65', '85', '84', '83', '82', '81', '71', '72', '73', '74', '75']
-        : ['18', '17', '16', '15', '14', '13', '12', '11', '21', '22', '23', '24', '25', '26', '27', '28', '48', '47', '46', '45', '44', '43', '42', '41', '31', '32', '33', '34', '35', '36', '37', '38'];
+    const candidates = type === 'sulung' 
+      ? ['55', '54', '53', '52', '51', '61', '62', '63', '64', '65', '85', '84', '83', '82', '81', '71', '72', '73', '74', '75']
+      : ['18', '17', '16', '15', '14', '13', '12', '11', '21', '22', '23', '24', '25', '26', '27', '28', '48', '47', '46', '45', '44', '43', '42', '41', '31', '32', '33', '34', '35', '36', '37', '38'];
 
-      const toothToChange = candidates.find(num => teethStatus[num] === defaultCode || teethStatus[num] === undefined);
-      if (toothToChange) {
-        setTeethStatus(prev => ({ ...prev, [toothToChange]: targetCode }));
-      }
-    } else {
-      // Find a tooth that has targetCode and make it defaultCode
-      const candidates = type === 'sulung' 
-        ? ['55', '54', '53', '52', '51', '61', '62', '63', '64', '65', '85', '84', '83', '82', '81', '71', '72', '73', '74', '75']
-        : ['18', '17', '16', '15', '14', '13', '12', '11', '21', '22', '23', '24', '25', '26', '27', '28', '48', '47', '46', '45', '44', '43', '42', '41', '31', '32', '33', '34', '35', '36', '37', '38'];
+    setTeethStatus(prev => {
+      const next = { ...prev };
+      let count = Math.abs(delta);
 
-      const toothToChange = candidates.find(num => teethStatus[num] === targetCode);
-      if (toothToChange) {
-        setTeethStatus(prev => ({ ...prev, [toothToChange]: defaultCode }));
+      if (delta > 0) {
+        for (const num of candidates) {
+          if (count <= 0) break;
+          if (next[num] === defaultCode || next[num] === undefined) {
+            next[num] = targetCode;
+            count--;
+          }
+        }
+      } else {
+        for (const num of candidates) {
+          if (count <= 0) break;
+          if (next[num] === targetCode) {
+            next[num] = defaultCode;
+            count--;
+          }
+        }
       }
-    }
+      return next;
+    });
   };
 
   // Quick Presets
@@ -1288,25 +1294,94 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
     }
   };
 
-  // Reusable component for tooth numeric adjuster
+  // Reusable component for tooth numeric adjuster with real-time 0-4 anatomical limit validation
   const ToothAdjuster = ({ 
     label, 
-    value 
+    type,
+    field,
+    value,
+    isIndexComponent = false
   }: { 
     label: string, 
     type?: 'sulung' | 'tetap', 
     field?: keyof DeciduousTeethState | keyof PermanentTeethState, 
-    value: number 
-  }) => (
-    <div className="flex items-center justify-between p-2.5 bg-white/35 rounded-xl border border-white/40 hover:border-white/60 hover:bg-white/50 transition duration-150 shadow-2xs">
-      <span className="text-xs font-bold text-slate-700">{label}</span>
-      <div className="flex items-center">
-        <span className="px-3 py-1 bg-white/80 border border-white/80 rounded-lg font-mono text-sm font-black text-indigo-950 shadow-2xs min-w-8 text-center select-none">
-          {value}
-        </span>
+    value: number,
+    isIndexComponent?: boolean
+  }) => {
+    const handleNumberChange = (newVal: number) => {
+      const maxVal = isIndexComponent ? 4 : 28;
+      let targetVal = isNaN(newVal) ? 0 : newVal;
+
+      if (isIndexComponent && targetVal > 4) {
+        showExportToast('Validasi Real-Time Limit Anatomis', 'Nilai input untuk indeks DMF-T/def-t dibatasi otomatis maksimal 4 (batas anatomis gigi).');
+        targetVal = 4;
+      } else if (targetVal < 0) {
+        targetVal = 0;
+      } else if (!isIndexComponent && targetVal > maxVal) {
+        targetVal = maxVal;
+      }
+
+      if (type && field) {
+        const currentVal = type === 'sulung'
+          ? (gigiSulung[field as keyof DeciduousTeethState] || 0)
+          : (gigiTetap[field as keyof PermanentTeethState] || 0);
+
+        const diff = targetVal - currentVal;
+        if (diff !== 0) {
+          adjustValue(type, field, diff);
+        }
+      }
+    };
+
+    return (
+      <div className="flex items-center justify-between p-2.5 bg-white/35 rounded-xl border border-white/40 hover:border-white/60 hover:bg-white/50 transition duration-150 shadow-2xs">
+        <div className="flex flex-col">
+          <span className="text-xs font-bold text-slate-700">{label}</span>
+          {isIndexComponent && (
+            <span className="text-[9px] font-extrabold text-emerald-700 flex items-center gap-0.5 mt-0.5">
+              <Check className="w-2.5 h-2.5" /> Batas Anatomis (0-4)
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => handleNumberChange(value - 1)}
+            disabled={value <= 0}
+            className="w-7 h-7 flex items-center justify-center rounded-lg bg-white/80 border border-slate-200 text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed font-black text-sm transition cursor-pointer"
+          >
+            -
+          </button>
+
+          <input
+            type="number"
+            min={0}
+            max={isIndexComponent ? 4 : 28}
+            value={value}
+            onChange={(e) => {
+              const parsed = parseInt(e.target.value, 10);
+              handleNumberChange(parsed);
+            }}
+            className={`w-12 py-1 bg-white/90 border rounded-lg font-mono text-sm font-black text-center focus:outline-none focus:ring-2 shadow-2xs ${
+              isIndexComponent && value >= 4
+                ? 'border-amber-400 text-amber-900 focus:ring-amber-500 bg-amber-50/50'
+                : 'border-slate-300 text-indigo-950 focus:ring-indigo-500'
+            }`}
+          />
+
+          <button
+            type="button"
+            onClick={() => handleNumberChange(value + 1)}
+            disabled={value >= (isIndexComponent ? 4 : 28)}
+            className="w-7 h-7 flex items-center justify-center rounded-lg bg-white/80 border border-slate-200 text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed font-black text-sm transition cursor-pointer"
+          >
+            +
+          </button>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6 max-w-5xl mx-auto pb-12 p-2" id="dental-form-root">
@@ -1973,19 +2048,24 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
                 <h3 className="text-sm font-black text-indigo-950 flex items-center gap-2 uppercase tracking-wider">
                   <Activity className="w-5 h-5 text-emerald-600" /> II. Gigi Sulung Summary
                 </h3>
-                <span className="bg-emerald-100/50 border border-emerald-200/20 text-emerald-800 text-xs font-black font-mono px-2.5 py-1 rounded-xl">
-                  def-t: {deft}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-black bg-emerald-100/70 text-emerald-800 border border-emerald-300/60 px-2 py-0.5 rounded-lg flex items-center gap-1 shadow-2xs">
+                    <Check className="w-3 h-3 text-emerald-600" /> Max 4/komponen
+                  </span>
+                  <span className="bg-emerald-100/50 border border-emerald-200/20 text-emerald-800 text-xs font-black font-mono px-2.5 py-1 rounded-xl">
+                    def-t: {deft}
+                  </span>
+                </div>
               </div>
 
-              <p className="text-[11px] text-slate-500 font-semibold">Tabel rekapitulasi kondisi gigi sulung responden:</p>
+              <p className="text-[11px] text-slate-500 font-semibold">Tabel rekapitulasi kondisi gigi sulung responden (komponen indeks tervalidasi 0-4):</p>
 
               <div className="space-y-2">
                 <ToothAdjuster label="Sehat" type="sulung" field="sehat" value={gigiSulung.sehat} />
-                <ToothAdjuster label="Gigi Berlubang / Karies (d)" type="sulung" field="karies" value={gigiSulung.karies} />
-                <ToothAdjuster label="Gigi Dicabut karena Karies (e)" type="sulung" field="dicabutKaries" value={gigiSulung.dicabutKaries} />
-                <ToothAdjuster label="Tumpatan Tanpa Karies (f)" type="sulung" field="tumpatanTanpaKaries" value={gigiSulung.tumpatanTanpaKaries} />
-                <ToothAdjuster label="Tumpatan Dengan Karies" type="sulung" field="tumpatanKaries" value={gigiSulung.tumpatanKaries} />
+                <ToothAdjuster label="Gigi Berlubang / Karies (d)" type="sulung" field="karies" value={gigiSulung.karies} isIndexComponent={true} />
+                <ToothAdjuster label="Gigi Dicabut karena Karies (e)" type="sulung" field="dicabutKaries" value={gigiSulung.dicabutKaries} isIndexComponent={true} />
+                <ToothAdjuster label="Tumpatan Tanpa Karies (f)" type="sulung" field="tumpatanTanpaKaries" value={gigiSulung.tumpatanTanpaKaries} isIndexComponent={true} />
+                <ToothAdjuster label="Tumpatan Dengan Karies" type="sulung" field="tumpatanKaries" value={gigiSulung.tumpatanKaries} isIndexComponent={true} />
                 
                 <div className="border-t border-white/20 my-3 pt-3">
                   <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2.5">Parameter Lain</span>
@@ -2004,19 +2084,24 @@ export default function DentalForm({ onSaveRespondent, nextRespondentNumber }: D
                 <h3 className="text-sm font-black text-indigo-950 flex items-center gap-2 uppercase tracking-wider">
                   <ShieldAlert className="w-5 h-5 text-indigo-600" /> III. Gigi Tetap Summary
                 </h3>
-                <span className="bg-indigo-100/50 border border-indigo-200/20 text-indigo-800 text-xs font-black font-mono px-2.5 py-1 rounded-xl">
-                  DMF-T: {dmft}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-black bg-indigo-100/70 text-indigo-800 border border-indigo-300/60 px-2 py-0.5 rounded-lg flex items-center gap-1 shadow-2xs">
+                    <Check className="w-3 h-3 text-indigo-600" /> Max 4/komponen
+                  </span>
+                  <span className="bg-indigo-100/50 border border-indigo-200/20 text-indigo-800 text-xs font-black font-mono px-2.5 py-1 rounded-xl">
+                    DMF-T: {dmft}
+                  </span>
+                </div>
               </div>
 
-              <p className="text-[11px] text-slate-500 font-semibold">Tabel rekapitulasi kondisi gigi tetap responden:</p>
+              <p className="text-[11px] text-slate-500 font-semibold">Tabel rekapitulasi kondisi gigi tetap responden (komponen indeks tervalidasi 0-4):</p>
 
               <div className="space-y-2">
                 <ToothAdjuster label="Sehat" type="tetap" field="sehat" value={gigiTetap.sehat} />
-                <ToothAdjuster label="Gigi Berlubang / Karies (D)" type="tetap" field="karies" value={gigiTetap.karies} />
-                <ToothAdjuster label="Gigi Dicabut karena Karies (M)" type="tetap" field="dicabutKaries" value={gigiTetap.dicabutKaries} />
-                <ToothAdjuster label="Tumpatan Tanpa Karies (F)" type="tetap" field="tumpatanTanpaKaries" value={gigiTetap.tumpatanTanpaKaries} />
-                <ToothAdjuster label="Tumpatan Dengan Karies" type="tetap" field="tumpatanKaries" value={gigiTetap.tumpatanKaries} />
+                <ToothAdjuster label="Gigi Berlubang / Karies (D)" type="tetap" field="karies" value={gigiTetap.karies} isIndexComponent={true} />
+                <ToothAdjuster label="Gigi Dicabut karena Karies (M)" type="tetap" field="dicabutKaries" value={gigiTetap.dicabutKaries} isIndexComponent={true} />
+                <ToothAdjuster label="Tumpatan Tanpa Karies (F)" type="tetap" field="tumpatanTanpaKaries" value={gigiTetap.tumpatanTanpaKaries} isIndexComponent={true} />
+                <ToothAdjuster label="Tumpatan Dengan Karies" type="tetap" field="tumpatanKaries" value={gigiTetap.tumpatanKaries} isIndexComponent={true} />
 
                 <div className="border-t border-white/20 my-3 pt-3">
                   <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2.5">Parameter Lain</span>
