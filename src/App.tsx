@@ -32,7 +32,11 @@ import {
   ArrowRightLeft,
   LifeBuoy,
   HelpCircle,
-  Keyboard
+  Keyboard,
+  MoreVertical,
+  Edit3,
+  Copy,
+  User
 } from 'lucide-react';
 import { 
   collection, 
@@ -76,12 +80,15 @@ import AdminSupportModal from './components/AdminSupportModal';
 import KeyboardShortcutsModal from './components/KeyboardShortcutsModal';
 import DataEntryOnboardingModal from './components/DataEntryOnboardingModal';
 import BivariateAnalysisModule from './components/BivariateAnalysisModule';
+import UserProfileModal from './components/UserProfileModal';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'bivariate' | 'input' | 'ai-plaque' | 'ohis-card' | 'data' | 'cloud' | 'users'>('dashboard');
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
   const [isDataEntryOnboardingOpen, setIsDataEntryOnboardingOpen] = useState(false);
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   
   const isMac = typeof window !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   
@@ -1569,7 +1576,19 @@ export default function App() {
               </button>
 
               {/* User Identity Profile Badge */}
-              <div className="flex items-center gap-2.5 bg-white/60 dark:bg-slate-900/70 border border-white/70 dark:border-slate-800 backdrop-blur-md px-3.5 py-1.5 rounded-xl shadow-xs">
+              <div className="relative flex items-center gap-2.5 bg-white/60 dark:bg-slate-900/70 border border-white/70 dark:border-slate-800 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-xs">
+                
+                {/* Three Dots Menu Button on Top-Left of User Profile Section */}
+                <button
+                  type="button"
+                  onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
+                  className="p-1 rounded-lg bg-white/80 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-indigo-600 transition cursor-pointer flex items-center justify-center shrink-0"
+                  title="Opsi & Pengaturan Profil Pengguna"
+                  id="btn-header-profile-menu-dots"
+                >
+                  <MoreVertical className="w-4 h-4" />
+                </button>
+
                 <div className="text-right hidden sm:block">
                   <span className="block text-xs font-extrabold text-slate-900 dark:text-slate-100 leading-tight">{userProfile.displayName}</span>
                   <span className="block text-[9px] text-slate-500 dark:text-slate-400 leading-tight font-bold">{userProfile.email}</span>
@@ -1596,6 +1615,86 @@ export default function App() {
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
+
+                {/* Dropdown Menu when three dots is clicked */}
+                {isProfileMenuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setIsProfileMenuOpen(false)} />
+                    <div className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-3 z-50 animate-fadeIn text-slate-800 dark:text-slate-100">
+                      <div className="p-2 border-b border-slate-100 dark:border-slate-800 pb-2.5 mb-2">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-black text-xs shrink-0">
+                            {userProfile.displayName ? userProfile.displayName.charAt(0).toUpperCase() : 'U'}
+                          </div>
+                          <div className="overflow-hidden">
+                            <p className="text-xs font-black text-slate-900 dark:text-white truncate">{userProfile.displayName}</p>
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{userProfile.email}</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <button
+                          onClick={() => {
+                            setIsProfileMenuOpen(false);
+                            setIsProfileModalOpen(true);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-extrabold text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-800 rounded-xl transition text-left cursor-pointer"
+                        >
+                          <Edit3 className="w-4 h-4 text-indigo-600" />
+                          <span>Pengaturan & Edit Profil</span>
+                        </button>
+
+                        <button
+                          onClick={() => {
+                            navigator.clipboard.writeText(userProfile.email);
+                            setIsProfileMenuOpen(false);
+                            showExportToast('Email Disalin', 'Email akun berhasil disalin ke clipboard!');
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-extrabold text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-800 rounded-xl transition text-left cursor-pointer"
+                        >
+                          <Copy className="w-4 h-4 text-emerald-600" />
+                          <span>Salin Email Akun</span>
+                        </button>
+
+                        <button
+                          onClick={() => {
+                            setIsProfileMenuOpen(false);
+                            setIsDataEntryOnboardingOpen(true);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-extrabold text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-800 rounded-xl transition text-left cursor-pointer"
+                        >
+                          <Sparkles className="w-4 h-4 text-amber-500" />
+                          <span>Panduan Tour AI Scanner</span>
+                        </button>
+
+                        <button
+                          onClick={() => {
+                            setIsProfileMenuOpen(false);
+                            setIsSupportModalOpen(true);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-extrabold text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-800 rounded-xl transition text-left cursor-pointer"
+                        >
+                          <LifeBuoy className="w-4 h-4 text-rose-500" />
+                          <span>Bantuan & Tanya Admin</span>
+                        </button>
+
+                        <div className="border-t border-slate-100 dark:border-slate-800 my-1 pt-1">
+                          <button
+                            onClick={() => {
+                              setIsProfileMenuOpen(false);
+                              handleSignOut();
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-extrabold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition text-left cursor-pointer"
+                          >
+                            <LogOut className="w-4 h-4 text-rose-600" />
+                            <span>Keluar dari Akun</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
 
               {respondents.length > 0 && !isRespondent && (
@@ -1632,7 +1731,11 @@ export default function App() {
         
         {/* IF USER IS RESPONDENT / PASIEN: SHOW ISOLATED RESPONDENT PORTAL (CANNOT SEE SURVEY DATA) */}
         {isRespondent ? (
-          <RespondentPortal userProfile={userProfile} respondents={respondents} />
+          <RespondentPortal
+            userProfile={userProfile}
+            respondents={respondents}
+            onUpdateProfile={(updated) => setUserProfile(updated)}
+          />
         ) : (
           <>
             {/* Navigation Tabs and Session Bar for Admin / Operator / Analyst */}
@@ -1823,6 +1926,14 @@ export default function App() {
           setActiveTab('ai-plaque');
           setIsDataEntryOnboardingOpen(false);
         }}
+      />
+
+      {/* User Profile Modal */}
+      <UserProfileModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+        userProfile={userProfile}
+        onUpdateProfile={(updated) => setUserProfile(updated)}
       />
 
     </div>

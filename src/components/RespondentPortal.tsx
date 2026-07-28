@@ -11,27 +11,44 @@ import {
   FileText,
   User,
   Camera,
-  Award
+  Award,
+  MoreVertical,
+  Copy,
+  Edit3,
+  LogOut,
+  Shield
 } from 'lucide-react';
 import { UserProfile, RespondentData } from '../types';
 import AIPlaqueScanner from './AIPlaqueScanner';
 import DentalHygieneCard from './DentalHygieneCard';
+import UserProfileModal from './UserProfileModal';
 
 interface RespondentPortalProps {
   userProfile: UserProfile;
   respondents?: RespondentData[];
+  onUpdateProfile?: (updated: UserProfile) => void;
 }
 
-export default function RespondentPortal({ userProfile, respondents = [] }: RespondentPortalProps) {
+export default function RespondentPortal({ userProfile, respondents = [], onUpdateProfile }: RespondentPortalProps) {
   const [brushingFrequency, setBrushingFrequency] = useState('2x');
   const [complaint, setComplaint] = useState('');
   const [hasPain, setHasPain] = useState('tidak');
   const [submitted, setSubmitted] = useState(false);
   const [activePortalTab, setActivePortalTab] = useState<'survey' | 'ai-plaque' | 'card'>('survey');
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [currentUserProfile, setCurrentUserProfile] = useState<UserProfile>(userProfile);
 
   const handleSubmitSelfReport = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
+  };
+
+  const handleProfileUpdated = (updated: UserProfile) => {
+    setCurrentUserProfile(updated);
+    if (onUpdateProfile) {
+      onUpdateProfile(updated);
+    }
   };
 
   return (
@@ -39,13 +56,72 @@ export default function RespondentPortal({ userProfile, respondents = [] }: Resp
       
       {/* Welcome Banner */}
       <div className="glass-panel p-6 sm:p-8 rounded-3xl shadow-lg border border-white/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
-        <div className="space-y-2 z-10">
+        
+        {/* Three Dots Menu Button on Top-Left of Profile Section */}
+        <div className="absolute top-3 left-3 z-30">
+          <button
+            type="button"
+            onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
+            className="p-1.5 rounded-xl bg-white/80 hover:bg-white border border-slate-200/80 shadow-xs text-slate-600 hover:text-indigo-600 transition cursor-pointer flex items-center justify-center"
+            title="Opsi & Pengaturan Profil Pengguna"
+            id="btn-respondent-three-dots"
+          >
+            <MoreVertical className="w-4 h-4" />
+          </button>
+
+          {/* Dropdown Menu when three dots is clicked */}
+          {isProfileMenuOpen && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setIsProfileMenuOpen(false)} />
+              <div className="absolute left-0 mt-2 w-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl p-3 z-50 animate-fadeIn text-slate-800 dark:text-slate-100">
+                <div className="p-2 border-b border-slate-100 dark:border-slate-800 pb-2.5 mb-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-black text-xs shrink-0">
+                      {currentUserProfile.displayName ? currentUserProfile.displayName.charAt(0).toUpperCase() : 'U'}
+                    </div>
+                    <div className="overflow-hidden">
+                      <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{currentUserProfile.displayName}</p>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{currentUserProfile.email}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <button
+                    onClick={() => {
+                      setIsProfileMenuOpen(false);
+                      setIsEditModalOpen(true);
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-800 rounded-xl transition text-left cursor-pointer"
+                  >
+                    <Edit3 className="w-4 h-4 text-indigo-600" />
+                    <span>Edit Profil Pengguna</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(currentUserProfile.email);
+                      setIsProfileMenuOpen(false);
+                      alert("Email akun berhasil disalin!");
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-800 rounded-xl transition text-left cursor-pointer"
+                  >
+                    <Copy className="w-4 h-4 text-emerald-600" />
+                    <span>Salin Email Akun</span>
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="space-y-2 z-10 pt-4 sm:pt-0 pl-7 sm:pl-8">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-indigo-600/10 border border-indigo-600/20 text-indigo-800 rounded-full text-xs font-bold">
             <User className="w-3.5 h-3.5 text-indigo-600" />
             <span>Portal Responden / Pasien Mandiri</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-black text-indigo-950 font-display">
-            Halo, {userProfile.displayName}!
+            Halo, {currentUserProfile.displayName}!
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 font-semibold max-w-xl leading-relaxed">
             Terima kasih telah berpartisipasi dalam Survey Kesehatan Gigi & Mulut DentaSync Pro. Hak privasi dan kerahasiaan data kesehatan Anda terlindungi dengan aman.
@@ -56,6 +132,13 @@ export default function RespondentPortal({ userProfile, respondents = [] }: Resp
           <Smile className="w-10 h-10 sm:w-12 sm:h-12" />
         </div>
       </div>
+
+      <UserProfileModal
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        userProfile={currentUserProfile}
+        onUpdateProfile={handleProfileUpdated}
+      />
 
       {/* Navigation Switcher for Patient */}
       <div className="flex flex-wrap items-center gap-2 p-1.5 bg-white/40 backdrop-blur-md rounded-2xl border border-white/50 w-full sm:w-auto">
