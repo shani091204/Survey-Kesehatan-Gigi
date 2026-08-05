@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { initializeFirestore } from 'firebase/firestore';
+import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import { 
   getAuth, 
   GoogleAuthProvider, 
@@ -10,40 +10,27 @@ import {
 } from 'firebase/auth';
 import appletConfig from '../../firebase-applet-config.json';
 
-// Use config from firebase-applet-config.json, with fallback to sample credentials if they are placeholders
-const isPlaceholder = !appletConfig.projectId || appletConfig.projectId.includes('remixed');
+// Initialize Firebase App
+const app = initializeApp(appletConfig);
 
-const firebaseConfig = isPlaceholder ? {
-  apiKey: "AIzaSyDyyUEGwppRdyxr-60liT-bwJW6VOkegZs",
-  authDomain: "sample-firebase-ai-app-f0370.firebaseapp.com",
-  projectId: "sample-firebase-ai-app-f0370",
-  storageBucket: "sample-firebase-ai-app-f0370.firebasestorage.app",
-  messagingSenderId: "78879187370",
-  appId: "1:78879187370:web:6ccdceeb35cf2b45b90bd3"
-} : {
-  apiKey: appletConfig.apiKey,
-  authDomain: appletConfig.authDomain,
-  projectId: appletConfig.projectId,
-  storageBucket: appletConfig.storageBucket,
-  messagingSenderId: appletConfig.messagingSenderId,
-  appId: appletConfig.appId
-};
-
-const databaseId = isPlaceholder 
-  ? "ai-studio-9d0c36ca-027e-4d8b-9bf6-b3cbe037ba09" 
-  : (appletConfig.firestoreDatabaseId || "(default)");
-
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-
-// Initialize Firestore with long polling settings for reliable connectivity in container and sandbox environments
-const db = initializeFirestore(app, {
-  experimentalForceLongPolling: true
-}, databaseId);
+// Initialize Firestore with specific databaseId from config
+export const db = getFirestore(app, appletConfig.firestoreDatabaseId);
 
 // Initialize Auth
-const auth = getAuth(app);
-const googleProvider = new GoogleAuthProvider();
+export const auth = getAuth(app);
+export const googleProvider = new GoogleAuthProvider();
+
+// Test connection on boot per Firebase guidelines
+async function testConnection() {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.warn("Firestore running in offline cache mode.");
+    }
+  }
+}
+testConnection();
 
 export enum OperationType {
   CREATE = 'create',
@@ -94,12 +81,10 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
 
 export { 
   app, 
-  db, 
-  auth, 
-  googleProvider, 
   signInWithPopup, 
   signOut,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword
 };
+
 

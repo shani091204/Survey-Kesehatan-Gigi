@@ -4,6 +4,7 @@ import { RespondentData, UserProfile } from '../types';
 import { calculateSurveyStats, exportToPdf, exportToExcel } from '../lib/surveyEngine';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import InspectionScheduleModule from './InspectionScheduleModule';
+import DescriptiveAnalysisModule from './DescriptiveAnalysisModule';
 import BivariateAnalysisModule from './BivariateAnalysisModule';
 import OralHygieneTrendModule from './OralHygieneTrendModule';
 import OralDiseaseRiskPredictionModule from './OralDiseaseRiskPredictionModule';
@@ -603,6 +604,11 @@ export default function Dashboard({ respondents, currentUser, currentSessionId }
       {/* Modul Analisis Visual Tren Skor Plak & OHI-S Dari Waktu ke Waktu */}
       <div className="pt-4 border-t border-indigo-950/10">
         <OralHygieneTrendModule respondents={filteredRespondents} />
+      </div>
+
+      {/* Modul Analisis Statistik Deskriptif Standar SPSS */}
+      <div className="pt-4 border-t border-indigo-950/10">
+        <DescriptiveAnalysisModule respondents={filteredRespondents} />
       </div>
 
       {/* Modul Analisis Kuantitatif Bivariat Epidemiologi */}

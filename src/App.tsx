@@ -80,10 +80,11 @@ import AdminSupportModal from './components/AdminSupportModal';
 import KeyboardShortcutsModal from './components/KeyboardShortcutsModal';
 import DataEntryOnboardingModal from './components/DataEntryOnboardingModal';
 import BivariateAnalysisModule from './components/BivariateAnalysisModule';
+import DescriptiveAnalysisModule from './components/DescriptiveAnalysisModule';
 import UserProfileModal from './components/UserProfileModal';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'bivariate' | 'input' | 'ai-plaque' | 'ohis-card' | 'data' | 'cloud' | 'users'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'descriptive' | 'bivariate' | 'input' | 'ai-plaque' | 'ohis-card' | 'data' | 'cloud' | 'users'>('dashboard');
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
   const [isDataEntryOnboardingOpen, setIsDataEntryOnboardingOpen] = useState(false);
@@ -1745,6 +1746,7 @@ export default function App() {
               <div className="flex flex-wrap gap-1">
                 {[
                   { id: 'dashboard', label: 'Analisis Real-Time', icon: TrendingUp },
+                  { id: 'descriptive', label: 'Statistik Deskriptif', icon: FileSpreadsheet },
                   { id: 'bivariate', label: 'Analisis Bivariat', icon: Calculator },
                   { id: 'input', label: 'Input Pemeriksaan', icon: PlusCircle },
                   { id: 'ai-plaque', label: 'AI Deteksi Plak', icon: Sparkles },
@@ -1814,6 +1816,12 @@ export default function App() {
                       currentUser={userProfile} 
                       currentSessionId={currentSessionId} 
                     />
+                  )}
+
+                  {activeTab === 'descriptive' && (
+                    <div className="glass-panel p-6 rounded-3xl border border-white/40 space-y-4">
+                      <DescriptiveAnalysisModule respondents={respondents} />
+                    </div>
                   )}
 
                   {activeTab === 'bivariate' && (

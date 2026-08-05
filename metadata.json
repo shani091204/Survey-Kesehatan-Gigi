@@ -1,6 +1,6 @@
 {
-  "name": "Remix: Remix: Remix: Remix: Remix: Survey Kesehatan Gigi",
-  "description": "Aplikasi pengolahan data dan survey kesehatan gigi dan mulut dengan analisis real-time, sinkronisasi cloud, dan fitur ekspor PDF/Excel.",
+  "name": "Survey Kesehatan Gigi - Dental Analytics & SPSS Suite",
+  "description": "Aplikasi pengolahan data dan survey kesehatan gigi dan mulut dengan analisis real-time, statistik bivariat standar SPSS, sinkronisasi cloud, dan fitur ekspor PDF/Excel.",
   "requestFramePermissions": [
     "camera",
     "microphone"
